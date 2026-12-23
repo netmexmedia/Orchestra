@@ -1,0 +1,21 @@
+﻿using Orchestra.Component.Console;
+
+namespace Orchestra.Bridge.EntityFrameworkCore;
+
+[AsCommand("doctrine:migrations:rollback", "Rolls back the most recently executed migration")]
+public class MigrationsRollbackCommand(MigrationExecutor executor) : Command
+{
+    public override async Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)
+    {
+        var rolledBack = await executor.RollbackLastAsync(cancellationToken);
+
+        if (rolledBack is null)
+        {
+            output.WriteLine("No executed migrations to roll back.");
+            return Success;
+        }
+
+        output.Success($"Rolled back migration {rolledBack.Version}");
+        return Success;
+    }
+}

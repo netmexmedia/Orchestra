@@ -1,0 +1,166 @@
+<Solution>
+  <Folder Name="/sandbox/">
+    <Project Path="sandbox/DemoApp/DemoApp.csproj" />
+  </Folder>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Bridge/" />
+  <Folder Name="/src/Bridge/EntityFrameworkCore/">
+    <Project Path="src/Bridge/EntityFrameworkCore/Orchestra.Bridge.EntityFrameworkCore.csproj" />
+  </Folder>
+  <Folder Name="/src/Bridge/Fluid/">
+    <Project Path="src/Bridge/Fluid/Orchestra.Bridge.Fluid.csproj" />
+  </Folder>
+  <Folder Name="/src/Bridge/Kestrel/">
+    <Project Path="src/Bridge/Kestrel/Orchestra.Bridge.Kestrel.csproj" />
+  </Folder>
+  <Folder Name="/src/Bundle/" />
+  <Folder Name="/src/Bundle/DoctrineBundle/">
+    <Project Path="src/Bundle/DoctrineBundle/Orchestra.Bundle.DoctrineBundle.csproj" />
+  </Folder>
+  <Folder Name="/src/Bundle/FluidBundle/">
+    <Project Path="src/Bundle/FluidBundle/Orchestra.Bundle.FluidBundle.csproj" />
+  </Folder>
+  <Folder Name="/src/Bundle/FrameworkBundle/">
+    <Project Path="src/Bundle/FrameworkBundle/Orchestra.Bundle.FrameworkBundle.csproj" />
+  </Folder>
+  <Folder Name="/src/Bundle/MakerBundle/">
+    <Project Path="src/Bundle/MakerBundle/Orchestra.Bundle.MakerBundle.csproj" />
+  </Folder>
+  <Folder Name="/src/Bundle/MessengerBundle/">
+    <Project Path="src/Bundle/MessengerBundle/Orchestra.Bundle.MessengerBundle.csproj" />
+  </Folder>
+  <Folder Name="/src/Bundle/SecurityBundle/">
+    <Project Path="src/Bundle/SecurityBundle/Orchestra.Bundle.SecurityBundle.csproj" />
+  </Folder>
+  <Folder Name="/src/Bundle/WebProfilerBundle/">
+    <Project Path="src/Bundle/WebProfilerBundle/Orchestra.Bundle.WebProfilerBundle.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/" />
+  <Folder Name="/src/Component/AssetMapper/">
+    <Project Path="src/Component/AssetMapper/Orchestra.Component.AssetMapper.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Clock/">
+    <Project Path="src/Component/Clock/Orchestra.Component.Clock.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Config/">
+    <Project Path="src/Component/Config/Orchestra.Component.Config.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Console/">
+    <Project Path="src/Component/Console/Orchestra.Component.Console.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/DependencyInjection/">
+    <Project Path="src/Component/DependencyInjection/Orchestra.Component.DependencyInjection.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/EventDispatcher/">
+    <Project Path="src/Component/EventDispatcher/Orchestra.Component.EventDispatcher.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/ExpressionLanguage/">
+    <Project Path="src/Component/ExpressionLanguage/Orchestra.Component.ExpressionLanguage.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/HttpFoundation/">
+    <Project Path="src/Component/HttpFoundation/Orchestra.Component.HttpFoundation.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/HttpKernel/">
+    <Project Path="src/Component/HttpKernel/Orchestra.Component.HttpKernel.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Lock/">
+    <Project Path="src/Component/Lock/Orchestra.Component.Lock.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Mailer/">
+    <Project Path="src/Component/Mailer/Orchestra.Component.Mailer.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Mercure/">
+    <Project Path="src/Component/Mercure/Orchestra.Component.Mercure.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Messenger/">
+    <Project Path="src/Component/Messenger/Orchestra.Component.Messenger.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Notifier/">
+    <Project Path="src/Component/Notifier/Orchestra.Component.Notifier.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Routing/">
+    <Project Path="src/Component/Routing/Orchestra.Component.Routing.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Scheduler/">
+    <Project Path="src/Component/Scheduler/Orchestra.Component.Scheduler.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Security/">
+    <Project Path="src/Component/Security/Orchestra.Component.Security.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Serializer/">
+    <Project Path="src/Component/Serializer/Orchestra.Component.Serializer.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Translation/">
+    <Project Path="src/Component/Translation/Orchestra.Component.Translation.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Validator/">
+    <Project Path="src/Component/Validator/Orchestra.Component.Validator.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Webhook/">
+    <Project Path="src/Component/Webhook/Orchestra.Component.Webhook.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Workflow/">
+    <Project Path="src/Component/Workflow/Orchestra.Component.Workflow.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/" />
+  <Folder Name="/src/Contracts/AssetMapper/">
+    <Project Path="src/Contracts/AssetMapper/Orchestra.Contracts.AssetMapper.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/Clock/">
+    <Project Path="src/Contracts/Clock/Orchestra.Contracts.Clock.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/Config/">
+    <Project Path="src/Contracts/Config/Orchestra.Contracts.Config.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/EventDispatcher/">
+    <Project Path="src/Contracts/EventDispatcher/Orchestra.Contracts.EventDispatcher.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/ExpressionLanguage/">
+    <Project Path="src/Contracts/ExpressionLanguage/Orchestra.Contracts.ExpressionLanguage.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/HttpKernel/">
+    <Project Path="src/Contracts/HttpKernel/Orchestra.Contracts.HttpKernel.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/Lock/">
+    <Project Path="src/Contracts/Lock/Orchestra.Contracts.Lock.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/Mailer/">
+    <Project Path="src/Contracts/Mailer/Orchestra.Contracts.Mailer.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/Mercure/">
+    <Project Path="src/Contracts/Mercure/Orchestra.Contracts.Mercure.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/Messenger/">
+    <Project Path="src/Contracts/Messenger/Orchestra.Contracts.Messenger.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/Notifier/">
+    <Project Path="src/Contracts/Notifier/Orchestra.Contracts.Notifier.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/Scheduler/">
+    <Project Path="src/Contracts/Scheduler/Orchestra.Contracts.Scheduler.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/Security/">
+    <Project Path="src/Contracts/Security/Orchestra.Contracts.Security.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/Serializer/">
+    <Project Path="src/Contracts/Serializer/Orchestra.Contracts.Serializer.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/Service/">
+    <Project Path="src/Contracts/Service/Orchestra.Contracts.Service.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/Translation/">
+    <Project Path="src/Contracts/Translation/Orchestra.Contracts.Translation.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/Validator/">
+    <Project Path="src/Contracts/Validator/Orchestra.Contracts.Validator.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/Webhook/">
+    <Project Path="src/Contracts/Webhook/Orchestra.Contracts.Webhook.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/Workflow/">
+    <Project Path="src/Contracts/Workflow/Orchestra.Contracts.Workflow.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Orchestra.Tests/Orchestra.Tests.csproj" />
+  </Folder>
+</Solution>

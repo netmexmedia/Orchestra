@@ -1,0 +1,16 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Contracts\Security\Orchestra.Contracts.Security.csproj" />
+    <ProjectReference Include="..\HttpFoundation\Orchestra.Component.HttpFoundation.csproj" />
+    <ProjectReference Include="..\EventDispatcher\Orchestra.Component.EventDispatcher.csproj" />
+    <ProjectReference Include="..\HttpKernel\Orchestra.Component.HttpKernel.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

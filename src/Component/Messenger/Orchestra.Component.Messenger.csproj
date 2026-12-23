@@ -1,0 +1,15 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Contracts\Messenger\Orchestra.Contracts.Messenger.csproj" />
+    <ProjectReference Include="..\..\Contracts\Service\Orchestra.Contracts.Service.csproj" />
+    <ProjectReference Include="..\Console\Orchestra.Component.Console.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

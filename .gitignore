@@ -1,0 +1,30 @@
+﻿# Build outputs
+bin/
+obj/
+artifacts/
+nupkgs/
+
+# JetBrains Rider & Visual Studio
+.idea/
+.vs/
+*.user
+*.suo
+*.sln.docstates
+
+# Local SQLite databases & profiler dumps
+*.db
+*.db-shm
+*.db-wal
+
+# Environment secrets (commit .env, ignore .env.local like Symfony)
+.env.local
+.env.*.local
+
+# OS & test artifacts
+.DS_Store
+Thumbs.db
+TestResults/
+coverage/
+
+# Local Sandbox app
+sandbox/

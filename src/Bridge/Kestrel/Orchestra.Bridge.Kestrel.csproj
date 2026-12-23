@@ -1,0 +1,11 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Component\HttpFoundation\Orchestra.Component.HttpFoundation.csproj" />
+    <ProjectReference Include="..\..\Contracts\HttpKernel\Orchestra.Contracts.HttpKernel.csproj" />
+    <ProjectReference Include="..\..\Component\Messenger\Orchestra.Component.Messenger.csproj" />
+    <ProjectReference Include="..\..\Component\Scheduler\Orchestra.Component.Scheduler.csproj" />
+  </ItemGroup>
+</Project>

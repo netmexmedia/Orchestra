@@ -1,0 +1,14 @@
+﻿{
+  "$schema": "http://schemastore.org",
+  "author": "Orchestra",
+  "classifications": [ "Web", "Symfony", "Orchestra" ],
+  "identity": "Orchestra.WebApp.Template",
+  "name": "Orchestra Web Application (Symfony Structure)",
+  "shortName": "orchestra",
+  "sourceName": "OrchestraApp",
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "preferNameDirectory": true
+}

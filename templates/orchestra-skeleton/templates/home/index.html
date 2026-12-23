@@ -1,0 +1,13 @@
+﻿{% include 'partials/head.html' %}
+
+<main class="container">
+    <h1>{{ 'home.welcome' | trans }}</h1>
+    <p>Your Orchestra (.NET 10) project is ready.</p>
+    <ul>
+        <li>Create an entity: <code>dotnet run -- make:entity Product</code></li>
+        <li>Generate CRUD: <code>dotnet run -- make:crud Product</code></li>
+        <li>Inspect routes: <code>dotnet run -- debug:router</code></li>
+    </ul>
+</main>
+
+{% include 'partials/footer.html' %}

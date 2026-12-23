@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="Orchestra.Component.Routing.Attribute.RouteAttribute" Alias="RouteAttribute" />
+    <Using Include="Orchestra.Contracts.Service.AsControllerAttribute" Alias="AsControllerAttribute" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
+    <PackageReference Include="Orchestra.Bundle.FrameworkBundle" Version="1.0.0" />
+    <PackageReference Include="Orchestra.Bundle.SecurityBundle" Version="1.0.0" />
+    <PackageReference Include="Orchestra.Bundle.DoctrineBundle" Version="1.0.0" />
+    <PackageReference Include="Orchestra.Bundle.FluidBundle" Version="1.0.0" />
+    <PackageReference Include="Orchestra.Bundle.MessengerBundle" Version="1.0.0" />
+    <PackageReference Include="Orchestra.Bundle.WebProfilerBundle" Version="1.0.0" />
+    <PackageReference Include="Orchestra.Bundle.MakerBundle" Version="1.0.0" />
+  </ItemGroup>
+</Project>

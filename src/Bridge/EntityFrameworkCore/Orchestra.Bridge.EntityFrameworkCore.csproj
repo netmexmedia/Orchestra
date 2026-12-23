@@ -1,0 +1,23 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Component\HttpFoundation\Orchestra.Component.HttpFoundation.csproj" />
+    <ProjectReference Include="..\..\Component\HttpKernel\Orchestra.Component.HttpKernel.csproj" />
+    <ProjectReference Include="..\..\Component\Routing\Orchestra.Component.Routing.csproj" />
+    <ProjectReference Include="..\..\Component\DependencyInjection\Orchestra.Component.DependencyInjection.csproj" />
+    <ProjectReference Include="..\..\Component\Console\Orchestra.Component.Console.csproj" />
+    <ProjectReference Include="..\..\Contracts\Service\Orchestra.Contracts.Service.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.*" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

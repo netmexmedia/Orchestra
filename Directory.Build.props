@@ -1,0 +1,11 @@
+﻿<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>1.0.0</Version>
+    <Authors>Orchestra</Authors>
+    <Description>A Symfony-inspired, component-based full-stack web framework for .NET 10.</Description>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)artifacts\nupkgs</PackageOutputPath>
+  </PropertyGroup>
+</Project>

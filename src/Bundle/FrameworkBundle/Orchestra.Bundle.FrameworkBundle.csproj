@@ -1,0 +1,36 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Component\HttpKernel\Orchestra.Component.HttpKernel.csproj" />
+    <ProjectReference Include="..\..\Component\Routing\Orchestra.Component.Routing.csproj" />
+    <ProjectReference Include="..\..\Component\DependencyInjection\Orchestra.Component.DependencyInjection.csproj" />
+    <ProjectReference Include="..\..\Component\EventDispatcher\Orchestra.Component.EventDispatcher.csproj" />
+    <ProjectReference Include="..\..\Bridge\Kestrel\Orchestra.Bridge.Kestrel.csproj" />
+    <ProjectReference Include="..\..\Component\Validator\Orchestra.Component.Validator.csproj" />
+    <ProjectReference Include="..\..\Component\Console\Orchestra.Component.Console.csproj" />
+    <ProjectReference Include="..\..\Component\Security\Orchestra.Component.Security.csproj" />
+    <ProjectReference Include="..\..\Component\Serializer\Orchestra.Component.Serializer.csproj" />
+    <ProjectReference Include="..\..\Bridge\EntityFrameworkCore\Orchestra.Bridge.EntityFrameworkCore.csproj" />
+    <ProjectReference Include="..\..\Bridge\Fluid\Orchestra.Bridge.Fluid.csproj" />
+    <ProjectReference Include="..\..\Component\Messenger\Orchestra.Component.Messenger.csproj" />
+    <ProjectReference Include="..\..\Component\Mailer\Orchestra.Component.Mailer.csproj" />
+    <ProjectReference Include="..\..\Component\Scheduler\Orchestra.Component.Scheduler.csproj" />
+    <ProjectReference Include="..\..\Component\Translation\Orchestra.Component.Translation.csproj" />
+    <ProjectReference Include="..\..\Component\Workflow\Orchestra.Component.Workflow.csproj" />
+    <ProjectReference Include="..\..\Component\Lock\Orchestra.Component.Lock.csproj" />
+    <ProjectReference Include="..\..\Component\Notifier\Orchestra.Component.Notifier.csproj" />
+    <ProjectReference Include="..\..\Component\Mercure\Orchestra.Component.Mercure.csproj" />
+    <ProjectReference Include="..\..\Component\ExpressionLanguage\Orchestra.Component.ExpressionLanguage.csproj" />
+    <ProjectReference Include="..\..\Component\Clock\Orchestra.Component.Clock.csproj" />
+    <ProjectReference Include="..\..\Component\Webhook\Orchestra.Component.Webhook.csproj" />
+    <ProjectReference Include="..\..\Component\AssetMapper\Orchestra.Component.AssetMapper.csproj" />
+    <ProjectReference Include="..\..\Component\Config\Orchestra.Component.Config.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

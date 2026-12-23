@@ -1,0 +1,21 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Contracts\HttpKernel\Orchestra.Contracts.HttpKernel.csproj" />
+    <ProjectReference Include="..\..\Contracts\EventDispatcher\Orchestra.Contracts.EventDispatcher.csproj" />
+    <ProjectReference Include="..\DependencyInjection\Orchestra.Component.DependencyInjection.csproj" />
+    <ProjectReference Include="..\EventDispatcher\Orchestra.Component.EventDispatcher.csproj" />
+    <ProjectReference Include="..\HttpFoundation\Orchestra.Component.HttpFoundation.csproj" />
+    <ProjectReference Include="..\Routing\Orchestra.Component.Routing.csproj" />
+    <ProjectReference Include="..\..\Contracts\Validator\Orchestra.Contracts.Validator.csproj" />
+    <ProjectReference Include="..\..\Contracts\Security\Orchestra.Contracts.Security.csproj" />
+    <ProjectReference Include="..\..\Contracts\Serializer\Orchestra.Contracts.Serializer.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>
