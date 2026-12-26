@@ -1,5 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using System.Reflection;
+using Orchestra.Component.Config.Definition;
 using Orchestra.Contracts.Config;
 
 namespace Orchestra.Component.Config.Loader;
@@ -21,19 +22,19 @@ public sealed class AppDomainTypeResolver : ITypeResolver
     {
         var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        if (AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES") is string tpa)
+        if (AppContext.GetData(ConfigKeys.TrustedPlatformAssembliesDataKey) is string tpa)
         {
             foreach (var path in tpa.Split(Path.PathSeparator))
             {
                 var name = Path.GetFileNameWithoutExtension(path);
-                if (name.StartsWith("Orchestra.", StringComparison.OrdinalIgnoreCase))
+                if (name.StartsWith(ConfigKeys.OrchestraAssemblyPrefix, StringComparison.OrdinalIgnoreCase))
                     candidates.Add(name);
             }
         }
 
         if (Directory.Exists(AppContext.BaseDirectory))
         {
-            foreach (var dll in Directory.GetFiles(AppContext.BaseDirectory, "Orchestra.*.dll"))
+            foreach (var dll in Directory.GetFiles(AppContext.BaseDirectory, ConfigKeys.OrchestraAssemblySearchPattern))
                 candidates.Add(Path.GetFileNameWithoutExtension(dll));
         }
 

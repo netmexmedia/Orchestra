@@ -1,4 +1,4 @@
-﻿using Orchestra.Component.Console;
+﻿using Orchestra.Component.Console.Input;
 
 namespace Orchestra.Bundle.MakerBundle.Generator;
 

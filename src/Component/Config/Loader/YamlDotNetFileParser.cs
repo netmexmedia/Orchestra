@@ -1,4 +1,5 @@
-﻿using Orchestra.Contracts.Config;
+﻿using System.Globalization;
+using Orchestra.Contracts.Config;
 using YamlDotNet.Serialization;
 
 namespace Orchestra.Component.Config.Loader;
@@ -28,6 +29,24 @@ public sealed class YamlDotNetFileParser : IYamlFileParser
             v => Normalize(v.Value),
             StringComparer.OrdinalIgnoreCase),
         IEnumerable<object> list => list.Select(Normalize).ToList(),
+        string s => NormalizeScalar(s),
         _ => node
     };
+
+    private static object NormalizeScalar(string s)
+    {
+        if (bool.TryParse(s, out var b))
+            return b;
+
+        if (int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i))
+            return i;
+
+        if (long.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var l))
+            return l;
+
+        if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var d))
+            return d;
+
+        return s;
+    }
 }

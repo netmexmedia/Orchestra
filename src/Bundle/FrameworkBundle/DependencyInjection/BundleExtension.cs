@@ -1,7 +1,7 @@
 ﻿using System.Reflection;
 using Orchestra.Component.Config.Definition;
 using Orchestra.Component.Config.Loader;
-using Orchestra.Component.Console;
+using Orchestra.Component.Console.Attribute;
 using Orchestra.Component.DependencyInjection;
 
 namespace Orchestra.Bundle.FrameworkBundle.DependencyInjection;

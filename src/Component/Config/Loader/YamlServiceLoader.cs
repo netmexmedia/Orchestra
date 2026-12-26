@@ -1,5 +1,6 @@
 ﻿using System.Reflection;
 using Orchestra.Component.Config.Definition;
+using Orchestra.Component.Config.Exception;
 using Orchestra.Component.DependencyInjection;
 using Orchestra.Contracts.Config;
 
@@ -15,7 +16,7 @@ public sealed class YamlServiceLoader(IYamlFileParser parser, ITypeResolver type
     {
         var resourceNames = bundleAssembly.GetManifestResourceNames()
             .Where(n => n.Contains(ConfigKeys.EmbeddedConfigSegment, StringComparison.OrdinalIgnoreCase) &&
-                        n.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase))
+                        n.EndsWith(ConfigKeys.YamlExtension, StringComparison.OrdinalIgnoreCase))
             .OrderBy(n => n, StringComparer.Ordinal);
 
         foreach (var resourceName in resourceNames)
@@ -77,7 +78,14 @@ public sealed class YamlServiceLoader(IYamlFileParser parser, ITypeResolver type
             return;
         }
 
-        if (defObj is not Dictionary<string, object?> map)
+        var map = defObj switch
+        {
+            null => new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase),
+            Dictionary<string, object?> dict => dict,
+            _ => null
+        };
+
+        if (map is null)
             return;
 
         if (map.TryGetValue(ConfigKeys.ServiceAlias, out var aliasObj) && aliasObj is string aliasStr)
@@ -90,11 +98,20 @@ public sealed class YamlServiceLoader(IYamlFileParser parser, ITypeResolver type
         if (map.TryGetValue(ConfigKeys.ServiceClass, out var classObj) && classObj is string className)
         {
             implType = typeResolver.Resolve(className)
-                ?? throw new InvalidOperationException($"Cannot resolve service implementation class \"{className}\" for \"{serviceKey}\".");
+                ?? throw new TypeResolutionException(
+                    className,
+                    $"Cannot resolve service implementation class \"{className}\" for \"{serviceKey}\".");
         }
         else
         {
             implType = serviceType;
+        }
+
+        if (!serviceType.IsAssignableFrom(implType))
+        {
+            throw new ServiceConfigurationException(
+                $"Implementation \"{implType.FullName}\" does not implement or inherit \"{serviceType.FullName}\".",
+                serviceKey);
         }
 
         var lifetime = map.TryGetValue(ConfigKeys.ServiceLifetime, out var ltObj) &&
@@ -113,7 +130,9 @@ public sealed class YamlServiceLoader(IYamlFileParser parser, ITypeResolver type
             {
                 var resolvedArgs = argList.Select(arg => ResolveArgument(arg, c)).ToArray();
                 return Activator.CreateInstance(implType, resolvedArgs)
-                       ?? throw new InvalidOperationException($"Failed to instantiate \"{implType.FullName}\" with YAML arguments.");
+                       ?? throw new ServiceConfigurationException(
+                           $"Failed to instantiate \"{implType.FullName}\" with YAML arguments.",
+                           serviceKey);
             };
         }
 
@@ -128,11 +147,13 @@ public sealed class YamlServiceLoader(IYamlFileParser parser, ITypeResolver type
         if (str.StartsWith(ConfigKeys.AliasPrefix))
         {
             var refType = typeResolver.Resolve(str[1..])
-                ?? throw new InvalidOperationException($"Unknown service reference \"{str}\" in YAML configuration.");
+                ?? throw new ServiceConfigurationException($"Unknown service reference \"{str}\" in YAML configuration.");
             return container.Get(refType);
         }
 
-        if (str.Length > 2 && str.StartsWith('%') && str.EndsWith('%'))
+        if (str.Length > 2 &&
+            str.StartsWith(ConfigKeys.ParameterWrapper) &&
+            str.EndsWith(ConfigKeys.ParameterWrapper))
         {
             var paramName = str[1..^1];
             return container is ContainerBuilder cb && cb.HasParameter(paramName)

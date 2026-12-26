@@ -1,5 +1,7 @@
 ﻿using Orchestra.Bundle.MakerBundle.Generator;
-using Orchestra.Component.Console;
+using Orchestra.Component.Console.Attribute;
+using Orchestra.Component.Console.Input;
+using Orchestra.Component.Console.Output;
 
 namespace Orchestra.Bundle.MakerBundle.Command;
 

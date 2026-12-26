@@ -12,12 +12,14 @@ public class EventDispatcher : IEventDispatcher
     public void AddListener<TEvent>(Func<TEvent, CancellationToken, Task> listener, int priority = 0)
         where TEvent : class
     {
+        ArgumentNullException.ThrowIfNull(listener);
         AddRawListener(typeof(TEvent), (e, ct) => listener((TEvent)e, ct), priority);
     }
 
     public void AddListener<TEvent>(Action<TEvent> listener, int priority = 0)
         where TEvent : class
     {
+        ArgumentNullException.ThrowIfNull(listener);
         AddRawListener(typeof(TEvent), (e, _) =>
         {
             listener((TEvent)e);
@@ -27,6 +29,9 @@ public class EventDispatcher : IEventDispatcher
 
     public void AddRawListener(Type eventType, Func<object, CancellationToken, Task> listener, int priority = 0)
     {
+        ArgumentNullException.ThrowIfNull(eventType);
+        ArgumentNullException.ThrowIfNull(listener);
+
         if (!_listeners.TryGetValue(eventType, out var list))
         {
             list = [];
@@ -34,25 +39,42 @@ public class EventDispatcher : IEventDispatcher
         }
 
         list.Add(new RegisteredListener(priority, listener));
-        _sortedCache.Remove(eventType); // Invalidate sorted cache
+        _sortedCache.Remove(eventType);
     }
 
     public void AddSubscriber(IEventSubscriber subscriber)
     {
+        ArgumentNullException.ThrowIfNull(subscriber);
+
         foreach (var sub in subscriber.GetSubscribedEvents())
         {
             AddRawListener(sub.EventType, sub.Listener, sub.Priority);
         }
     }
 
+    public bool HasListeners<TEvent>() where TEvent : class => HasListeners(typeof(TEvent));
+
+    public bool HasListeners(Type eventType)
+        => _listeners.TryGetValue(eventType, out var list) && list.Count > 0;
+
+    public void RemoveListeners(Type eventType)
+    {
+        _listeners.Remove(eventType);
+        _sortedCache.Remove(eventType);
+    }
+
     public async Task<TEvent> DispatchAsync<TEvent>(TEvent @event, CancellationToken cancellationToken = default)
         where TEvent : class
     {
+        ArgumentNullException.ThrowIfNull(@event);
+
         var eventType = @event.GetType();
         var listeners = GetSortedListeners(eventType);
 
         foreach (var listener in listeners)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (@event is IStoppableEvent { IsPropagationStopped: true })
                 break;
 

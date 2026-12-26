@@ -1,13 +1,5 @@
 ﻿namespace Orchestra.Component.DependencyInjection;
 
-public enum ServiceLifetime
-{
-    Singleton,
-    Transient
-}
-
-public record ServiceTag(string Name, IReadOnlyDictionary<string, object?> Attributes);
-
 public class ServiceDefinition(
     Type serviceType,
     Type implementationType,

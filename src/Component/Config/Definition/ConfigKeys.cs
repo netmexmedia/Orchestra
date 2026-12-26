@@ -8,7 +8,9 @@ public static class ConfigKeys
     public const string ServicesFile = "services.yaml";
     public const string ServicesEnvFilePattern = "services_{0}.yaml";
     public const string YamlSearchPattern = "*.yaml";
+    public const string YamlExtension = ".yaml";
     public const string EmbeddedConfigSegment = ".Resources.config.";
+    public const string AllEnvironments = "all";
 
     public const string ParametersSection = "parameters";
     public const string ServicesSection = "services";
@@ -23,4 +25,9 @@ public static class ConfigKeys
     public const string EnvPlaceholderPrefix = "%env(";
     public const string EnvPlaceholderSuffix = ")%";
     public const char AliasPrefix = '@';
+    public const char ParameterWrapper = '%';
+
+    public const string TrustedPlatformAssembliesDataKey = "TRUSTED_PLATFORM_ASSEMBLIES";
+    public const string OrchestraAssemblyPrefix = "Orchestra.";
+    public const string OrchestraAssemblySearchPattern = "Orchestra.*.dll";
 }

@@ -1,4 +1,7 @@
-﻿namespace Orchestra.Component.Console;
+﻿using Orchestra.Component.Console.Input;
+using Orchestra.Component.Console.Output;
+
+namespace Orchestra.Component.Console;
 
 public abstract class Command
 {
