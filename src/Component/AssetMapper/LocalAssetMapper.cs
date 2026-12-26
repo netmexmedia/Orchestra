@@ -8,22 +8,24 @@ public class LocalAssetMapper(string assetsDirectory) : IAssetMapper
 {
     private readonly ConcurrentDictionary<string, string> _digestCache = new(StringComparer.OrdinalIgnoreCase);
 
+    public void ClearCache() => _digestCache.Clear();
+
     public string GetPublicPath(string logicalPath)
     {
         var clean = logicalPath.TrimStart('/');
-        var fullPath = Path.Combine(assetsDirectory, clean.Replace('/', Path.DirectorySeparatorChar));
-        if (!File.Exists(fullPath))
-            return $"/assets/{clean}";
+        var fullPath = ResolveSafePath(clean);
+        if (fullPath is null || !File.Exists(fullPath))
+            return $"{AssetMapperConstants.PublicPrefix}{clean}";
 
         var hash = _digestCache.GetOrAdd(clean, _ =>
         {
             var bytes = File.ReadAllBytes(fullPath);
-            return Convert.ToHexString(SHA256.HashData(bytes))[..8].ToLowerInvariant();
+            return Convert.ToHexStringLower(SHA256.HashData(bytes))[..AssetMapperConstants.DigestLength];
         });
 
         var ext = Path.GetExtension(clean);
         var withoutExt = clean[..^ext.Length];
-        return $"/assets/{withoutExt}-{hash}{ext}";
+        return $"{AssetMapperConstants.PublicPrefix}{withoutExt}-{hash}{ext}";
     }
 
     public string? ResolvePhysicalFile(string requestedPath)
@@ -32,13 +34,30 @@ public class LocalAssetMapper(string assetsDirectory) : IAssetMapper
         var ext = Path.GetExtension(clean);
         var withoutExt = clean[..^ext.Length];
 
-        // Strip "-<8-hex-digest>" suffix if present
         var dashIdx = withoutExt.LastIndexOf('-');
-        var logicalBase = dashIdx > 0 && withoutExt.Length - dashIdx - 1 == 8
+        var hasDigestSuffix = dashIdx > 0
+                              && withoutExt.Length - dashIdx - 1 == AssetMapperConstants.DigestLength
+                              && withoutExt[(dashIdx + 1)..].All(char.IsAsciiHexDigit);
+
+        var logicalBase = hasDigestSuffix
             ? withoutExt[..dashIdx]
             : withoutExt;
 
-        var candidate = Path.Combine(assetsDirectory, $"{logicalBase}{ext}".Replace('/', Path.DirectorySeparatorChar));
-        return File.Exists(candidate) ? candidate : null;
+        var candidate = ResolveSafePath($"{logicalBase}{ext}");
+        return candidate is not null && File.Exists(candidate) ? candidate : null;
+    }
+
+    private string? ResolveSafePath(string relativePath)
+    {
+        var rootFullPath = Path.GetFullPath(assetsDirectory);
+        if (!rootFullPath.EndsWith(Path.DirectorySeparatorChar))
+            rootFullPath += Path.DirectorySeparatorChar;
+
+        var candidateFullPath = Path.GetFullPath(
+            Path.Combine(rootFullPath, relativePath.Replace('/', Path.DirectorySeparatorChar)));
+
+        return candidateFullPath.StartsWith(rootFullPath, StringComparison.OrdinalIgnoreCase)
+            ? candidateFullPath
+            : null;
     }
 }
