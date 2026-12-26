@@ -10,8 +10,8 @@ public sealed class YamlRouteLoader(IYamlFileParser parser, ITypeResolver typeRe
         var collection = new RouteCollection();
         var files = new[]
         {
-            Path.Combine(configDirectory, "routes.yaml"),
-            Path.Combine(configDirectory, $"routes_{environment}.yaml")
+            Path.Combine(configDirectory, RoutingKeys.RoutesFile),
+            Path.Combine(configDirectory, string.Format(RoutingKeys.RoutesEnvFilePattern, environment))
         };
 
         foreach (var file in files.Where(File.Exists))
@@ -22,13 +22,13 @@ public sealed class YamlRouteLoader(IYamlFileParser parser, ITypeResolver typeRe
                 if (rawDef is not Dictionary<string, object?> map)
                     continue;
 
-                if (!map.TryGetValue("path", out var pathObj) || pathObj is not string path || string.IsNullOrWhiteSpace(path))
+                if (!map.TryGetValue(RoutingKeys.PathKey, out var pathObj) || pathObj is not string path || string.IsNullOrWhiteSpace(path))
                     continue;
 
-                if (!map.TryGetValue("controller", out var ctrlObj) || ctrlObj is not string controllerSpec)
+                if (!map.TryGetValue(RoutingKeys.ControllerKey, out var ctrlObj) || ctrlObj is not string controllerSpec)
                     continue;
 
-                var parts = controllerSpec.Split("::", 2, StringSplitOptions.TrimEntries);
+                var parts = controllerSpec.Split(RoutingKeys.ControllerSeparator, 2, StringSplitOptions.TrimEntries);
                 if (parts.Length != 2)
                     continue;
 
@@ -37,12 +37,12 @@ public sealed class YamlRouteLoader(IYamlFileParser parser, ITypeResolver typeRe
                 if (controllerType is null || methodInfo is null)
                     continue;
 
-                var methods = map.TryGetValue("methods", out var methodsObj) && methodsObj is IEnumerable<object?> list
+                var methods = map.TryGetValue(RoutingKeys.MethodsKey, out var methodsObj) && methodsObj is IEnumerable<object?> list
                     ? list.Where(m => m is not null).Select(m => m!.ToString()!.ToUpperInvariant()).ToArray()
                     : Array.Empty<string>();
 
                 var requirements = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                if (map.TryGetValue("requirements", out var reqObj) && reqObj is Dictionary<string, object?> reqMap)
+                if (map.TryGetValue(RoutingKeys.RequirementsKey, out var reqObj) && reqObj is Dictionary<string, object?> reqMap)
                 {
                     foreach (var (k, v) in reqMap)
                     {
@@ -53,7 +53,7 @@ public sealed class YamlRouteLoader(IYamlFileParser parser, ITypeResolver typeRe
 
                 var defaults = new Dictionary<string, object?>
                 {
-                    ["_controller"] = new ControllerReference(controllerType, methodInfo)
+                    [RoutingKeys.ControllerAttribute] = new ControllerReference(controllerType, methodInfo)
                 };
                 collection.Add(new Route(routeName, path, methods, defaults: defaults, requirements: requirements));
             }

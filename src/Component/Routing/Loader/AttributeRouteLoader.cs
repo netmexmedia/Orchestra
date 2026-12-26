@@ -3,8 +3,6 @@ using Orchestra.Component.Routing.Attribute;
 
 namespace Orchestra.Component.Routing.Loader;
 
-public record ControllerReference(Type ControllerType, MethodInfo Method);
-
 public static class AttributeRouteLoader
 {
     public static RouteCollection LoadFromTypes(IEnumerable<Type> controllerTypes)
@@ -36,7 +34,7 @@ public static class AttributeRouteLoader
 
                     var defaults = new Dictionary<string, object?>(attr.Defaults)
                     {
-                        ["_controller"] = new ControllerReference(type, method)
+                        [RoutingKeys.ControllerAttribute] = new ControllerReference(type, method)
                     };
 
                     collection.Add(new Route(routeName, fullPath, methods, defaults, attr.Requirements));

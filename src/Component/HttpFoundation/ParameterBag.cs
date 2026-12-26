@@ -1,4 +1,6 @@
-﻿namespace Orchestra.Component.HttpFoundation;
+﻿using System.Globalization;
+
+namespace Orchestra.Component.HttpFoundation;
 
 public class ParameterBag(IDictionary<string, object?>? parameters = null)
 {
@@ -7,6 +9,8 @@ public class ParameterBag(IDictionary<string, object?>? parameters = null)
         : new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
 
     public IReadOnlyDictionary<string, object?> All() => _parameters;
+
+    public int Count => _parameters.Count;
 
     public bool Has(string key) => _parameters.ContainsKey(key);
 
@@ -23,7 +27,7 @@ public class ParameterBag(IDictionary<string, object?>? parameters = null)
 
         try
         {
-            return (T)Convert.ChangeType(value, typeof(T));
+            return (T)Convert.ChangeType(value, typeof(T), CultureInfo.InvariantCulture);
         }
         catch
         {

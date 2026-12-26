@@ -17,23 +17,23 @@ public class JsonViewListener(ISerializer? serializer = null) : IEventSubscriber
 
     private void OnKernelView(ViewEvent @event)
     {
-        var controllerRef = @event.Request.Attributes.Get<ControllerReference>("_controller");
+        var controllerRef = @event.Request.Attributes.Get<ControllerReference>(HttpKernelAttributes.Controller);
         var statusAttr = controllerRef?.Method.GetCustomAttribute<StatusCodeAttribute>();
         var groupsAttr = controllerRef?.Method.GetCustomAttribute<SerializerGroupsAttribute>();
 
         if (@event.ControllerResult is null)
         {
-            var status = statusAttr?.StatusCode ?? 204;
+            var status = statusAttr?.StatusCode ?? HttpStatusCodes.NoContent;
             @event.SetResponse(new Response(string.Empty, status));
             return;
         }
 
-        var statusCode = statusAttr?.StatusCode ?? 200;
+        var statusCode = statusAttr?.StatusCode ?? HttpStatusCodes.Ok;
 
         if (serializer is not null && groupsAttr is not null)
         {
             var json = serializer.Serialize(@event.ControllerResult, groupsAttr.Groups);
-            var headers = new Dictionary<string, object?> { ["Content-Type"] = "application/json; charset=utf-8" };
+            var headers = new Dictionary<string, object?> { [HttpHeaders.ContentType] = MediaTypes.ApplicationJsonUtf8 };
             @event.SetResponse(new Response(json, statusCode, headers));
             return;
         }

@@ -12,6 +12,10 @@
     <ProjectReference Include="..\..\Contracts\Serializer\Orchestra.Contracts.Serializer.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Controller\" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
