@@ -1,4 +1,5 @@
 ﻿using Orchestra.Component.DependencyInjection;
+using Orchestra.Component.DependencyInjection.Compiler;
 using Orchestra.Component.Security;
 
 namespace Orchestra.Bundle.SecurityBundle.DependencyInjection.Compiler;

@@ -1,4 +1,5 @@
 ﻿using Orchestra.Component.DependencyInjection;
+using Orchestra.Component.DependencyInjection.Compiler;
 using Orchestra.Component.Scheduler;
 using Orchestra.Component.Scheduler.Exception;
 using TaskScheduler = Orchestra.Component.Scheduler.TaskScheduler;

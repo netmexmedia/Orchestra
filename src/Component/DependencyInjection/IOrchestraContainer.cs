@@ -6,8 +6,3 @@ public interface IOrchestraContainer
     object Get(Type serviceType);
     bool Has(Type serviceType);
 }
-
-public interface ICompilerPass
-{
-    void Process(ContainerBuilder builder);
-}

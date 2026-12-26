@@ -1,6 +1,7 @@
 ﻿using System.Reflection;
 using Orchestra.Bridge.EntityFrameworkCore;
 using Orchestra.Component.DependencyInjection;
+using Orchestra.Component.DependencyInjection.Compiler;
 
 namespace Orchestra.Bundle.EntityFrameworkBundle.DependencyInjection.Compiler;
 

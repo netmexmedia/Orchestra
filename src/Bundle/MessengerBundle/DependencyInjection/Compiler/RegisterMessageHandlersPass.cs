@@ -1,5 +1,6 @@
 ﻿using System.Reflection;
 using Orchestra.Component.DependencyInjection;
+using Orchestra.Component.DependencyInjection.Compiler;
 using Orchestra.Component.Messenger;
 using Orchestra.Component.Messenger.Exception;
 using Orchestra.Component.Messenger.Handler;

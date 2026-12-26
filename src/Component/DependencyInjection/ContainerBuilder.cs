@@ -1,5 +1,6 @@
 ﻿using System.Reflection;
-using Orchestra.Component.Console;
+using Orchestra.Component.DependencyInjection.Compiler;
+using Orchestra.Component.DependencyInjection.Exception;
 using Orchestra.Contracts.Messenger;
 using Orchestra.Contracts.Scheduler;
 using Orchestra.Contracts.Service;
@@ -8,7 +9,10 @@ namespace Orchestra.Component.DependencyInjection;
 
 public class ContainerBuilder : IOrchestraContainer
 {
+    private const string CommandAttributeTypeName = "Orchestra.Component.Console.AsCommandAttribute";
+
     private readonly Dictionary<Type, ServiceDefinition> _definitions = new();
+    private readonly Dictionary<string, object?> _parameters = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<ICompilerPass> _compilerPasses = [];
     private readonly HashSet<Type> _resolving = [];
     private bool _isCompiled;
@@ -16,7 +20,17 @@ public class ContainerBuilder : IOrchestraContainer
     public IReadOnlyDictionary<Type, ServiceDefinition> Definitions => _definitions;
 
     public bool HasParameter(string name) => _parameters.ContainsKey(name);
-    
+
+    public void SetParameter(string name, object? value) => _parameters[name] = value;
+
+    public object? GetParameter(string name)
+    {
+        if (!_parameters.TryGetValue(name, out var value))
+            throw new ParameterNotFoundException(name);
+
+        return value is string str ? ResolveEnvPlaceholders(str) : value;
+    }
+
     public ServiceDefinition Register<TService, TImplementation>(ServiceLifetime lifetime = ServiceLifetime.Singleton)
         where TImplementation : class, TService
     {
@@ -38,7 +52,7 @@ public class ContainerBuilder : IOrchestraContainer
         _definitions[typeof(TService)] = def;
         return def;
     }
-    
+
     public ServiceDefinition Register<TService>(Func<IOrchestraContainer, TService> factory, ServiceLifetime lifetime = ServiceLifetime.Singleton)
         where TService : class
     {
@@ -50,6 +64,39 @@ public class ContainerBuilder : IOrchestraContainer
         return def;
     }
 
+    public ServiceDefinition? TryRegister<TService, TImplementation>(ServiceLifetime lifetime = ServiceLifetime.Singleton)
+        where TImplementation : class, TService
+        => Has(typeof(TService)) ? null : Register<TService, TImplementation>(lifetime);
+
+    public ServiceDefinition? TryRegister<TImplementation>(ServiceLifetime lifetime = ServiceLifetime.Singleton)
+        where TImplementation : class
+        => Has(typeof(TImplementation)) ? null : Register<TImplementation>(lifetime);
+
+    public ServiceDefinition? TryRegisterInstance<TService>(TService instance) where TService : notnull
+        => Has(typeof(TService)) ? null : RegisterInstance(instance);
+
+    public void SetAlias(Type aliasType, Type targetType)
+    {
+        var lifetime = _definitions.TryGetValue(targetType, out var targetDef)
+            ? targetDef.Lifetime
+            : ServiceLifetime.Singleton;
+
+        var def = new ServiceDefinition(aliasType, targetType, lifetime)
+        {
+            Factory = c => c.Get(targetType)
+        };
+        _definitions[aliasType] = def;
+    }
+
+    public void Decorate<TService>(Func<TService, IOrchestraContainer, TService> decorator) where TService : class
+    {
+        if (!_definitions.TryGetValue(typeof(TService), out var innerDef))
+            throw new ServiceNotFoundException(typeof(TService), $"Cannot decorate \"{typeof(TService).FullName}\": service is not registered.");
+
+        var innerFactory = innerDef.Factory ?? (c => AutoWire(innerDef.ImplementationType));
+        innerDef.Instance = null;
+        innerDef.Factory = c => decorator((TService)innerFactory(c), c);
+    }
 
     public void AddCompilerPass(ICompilerPass pass) => _compilerPasses.Add(pass);
 
@@ -69,53 +116,6 @@ public class ContainerBuilder : IOrchestraContainer
                 ApplyAutoConfigurationTags(type, def);
                 _definitions[type] = def;
             }
-        }
-    }
-
-    private static void ApplyAutoConfigurationTags(Type type, ServiceDefinition def)
-    {
-        if (type.GetCustomAttribute<AsControllerAttribute>() is not null)
-        {
-            def.AddTag("controller.service_arguments");
-        }
-
-        foreach (var listenerAttr in type.GetCustomAttributes<AsEventListenerAttribute>())
-        {
-            def.AddTag("kernel.event_listener", new Dictionary<string, object?>
-            {
-                ["event"] = listenerAttr.EventType,
-                ["method"] = listenerAttr.Method,
-                ["priority"] = listenerAttr.Priority
-            });
-        }
-
-        if (type.GetCustomAttribute<AsCommandAttribute>() is { } cmdAttr)
-        {
-            def.AddTag("console.command", new Dictionary<string, object?>
-            {
-                ["name"] = cmdAttr.Name,
-                ["description"] = cmdAttr.Description
-            });
-        }
-
-        foreach (var handlerAttr in type.GetCustomAttributes<AsMessageHandlerAttribute>())
-        {
-            def.AddTag("messenger.message_handler", new Dictionary<string, object?>
-            {
-                ["message"] = handlerAttr.MessageType,
-                ["method"] = handlerAttr.Method,
-                ["priority"] = handlerAttr.Priority,
-                ["async"] = handlerAttr.Async
-            });
-        }
-
-        foreach (var taskAttr in type.GetCustomAttributes<AsPeriodicTaskAttribute>())
-        {
-            def.AddTag("scheduler.periodic_task", new Dictionary<string, object?>
-            {
-                ["interval"] = taskAttr.EverySeconds,
-                ["description"] = taskAttr.Description
-            });
         }
     }
 
@@ -152,19 +152,13 @@ public class ContainerBuilder : IOrchestraContainer
     public object Get(Type serviceType)
     {
         if (!_definitions.TryGetValue(serviceType, out var def))
-        {
-            throw new InvalidOperationException(
-                $"Service \"{serviceType.FullName}\" is not registered in the Orchestra container.");
-        }
+            throw new ServiceNotFoundException(serviceType);
 
         if (def.Lifetime == ServiceLifetime.Singleton && def.Instance is not null)
             return def.Instance;
 
         if (!_resolving.Add(serviceType))
-        {
-            throw new InvalidOperationException(
-                $"Circular dependency detected while resolving \"{serviceType.FullName}\".");
-        }
+            throw new ServiceCircularReferenceException(serviceType);
 
         try
         {
@@ -183,12 +177,63 @@ public class ContainerBuilder : IOrchestraContainer
         }
     }
 
+    private static void ApplyAutoConfigurationTags(Type type, ServiceDefinition def)
+    {
+        if (type.GetCustomAttribute<AsControllerAttribute>() is not null)
+        {
+            def.AddTag(ServiceTagNames.Controller);
+        }
+
+        foreach (var listenerAttr in type.GetCustomAttributes<AsEventListenerAttribute>())
+        {
+            def.AddTag(ServiceTagNames.EventListener, new Dictionary<string, object?>
+            {
+                [ServiceTagAttributes.Event] = listenerAttr.EventType,
+                [ServiceTagAttributes.Method] = listenerAttr.Method,
+                [ServiceTagAttributes.Priority] = listenerAttr.Priority
+            });
+        }
+
+        var cmdAttr = type.GetCustomAttributes(inherit: false)
+            .FirstOrDefault(a => a.GetType().FullName == CommandAttributeTypeName);
+        if (cmdAttr is not null)
+        {
+            var cmdType = cmdAttr.GetType();
+            def.AddTag(ServiceTagNames.ConsoleCommand, new Dictionary<string, object?>
+            {
+                [ServiceTagAttributes.Name] = cmdType.GetProperty("Name")?.GetValue(cmdAttr),
+                [ServiceTagAttributes.Description] = cmdType.GetProperty("Description")?.GetValue(cmdAttr)
+            });
+        }
+
+        foreach (var handlerAttr in type.GetCustomAttributes<AsMessageHandlerAttribute>())
+        {
+            def.AddTag(ServiceTagNames.MessageHandler, new Dictionary<string, object?>
+            {
+                [ServiceTagAttributes.Message] = handlerAttr.MessageType,
+                [ServiceTagAttributes.Method] = handlerAttr.Method,
+                [ServiceTagAttributes.Priority] = handlerAttr.Priority,
+                [ServiceTagAttributes.Async] = handlerAttr.Async
+            });
+        }
+
+        foreach (var taskAttr in type.GetCustomAttributes<AsPeriodicTaskAttribute>())
+        {
+            def.AddTag(ServiceTagNames.PeriodicTask, new Dictionary<string, object?>
+            {
+                [ServiceTagAttributes.Interval] = taskAttr.EverySeconds,
+                [ServiceTagAttributes.Description] = taskAttr.Description
+            });
+        }
+    }
+
     private object AutoWire(Type implementationType)
     {
         var constructors = implementationType.GetConstructors(BindingFlags.Public | BindingFlags.Instance);
         if (constructors.Length == 0)
         {
-            throw new InvalidOperationException(
+            throw new AutowireException(
+                implementationType,
                 $"Cannot auto-wire \"{implementationType.FullName}\": no public constructor found.");
         }
 
@@ -205,7 +250,7 @@ public class ContainerBuilder : IOrchestraContainer
             {
                 var rawEnv = Environment.GetEnvironmentVariable(autowire.Env)
                              ?? (param.HasDefaultValue ? param.DefaultValue?.ToString() : null)
-                             ?? throw new InvalidOperationException($"Environment variable \"{autowire.Env}\" is not set.");
+                             ?? throw new EnvVarNotFoundException(autowire.Env);
                 args[i] = Convert.ChangeType(rawEnv, param.ParameterType);
             }
             else if (autowire?.Param is not null)
@@ -223,7 +268,8 @@ public class ContainerBuilder : IOrchestraContainer
             }
             else
             {
-                throw new InvalidOperationException(
+                throw new AutowireException(
+                    implementationType,
                     $"Cannot auto-wire service \"{implementationType.FullName}\": parameter \"{param.Name}\" of type \"{param.ParameterType.FullName}\" is not registered.");
             }
         }
@@ -231,56 +277,15 @@ public class ContainerBuilder : IOrchestraContainer
         return ctor.Invoke(args);
     }
 
-    private readonly Dictionary<string, object?> _parameters = new(StringComparer.OrdinalIgnoreCase);
-
-    public void SetParameter(string name, object? value) => _parameters[name] = value;
-
-    public object? GetParameter(string name)
-    {
-        if (!_parameters.TryGetValue(name, out var value))
-            throw new InvalidOperationException($"Parameter \"{name}\" is not defined in the Orchestra container.");
-
-        return value is string str ? ResolveEnvPlaceholders(str) : value;
-    }
-
     private static string ResolveEnvPlaceholders(string input)
     {
-        if (input.StartsWith("%env(", StringComparison.Ordinal) && input.EndsWith(")%", StringComparison.Ordinal))
+        if (input.StartsWith(ParameterPlaceholders.EnvPrefix, StringComparison.Ordinal)
+            && input.EndsWith(ParameterPlaceholders.EnvSuffix, StringComparison.Ordinal))
         {
-            var envName = input[5..^2];
+            var envName = input[ParameterPlaceholders.EnvPrefix.Length..^ParameterPlaceholders.EnvSuffix.Length];
             return Environment.GetEnvironmentVariable(envName)
-                   ?? throw new InvalidOperationException($"Environment variable \"{envName}\" is not set.");
+                   ?? throw new EnvVarNotFoundException(envName);
         }
         return input;
-    }
-    
-    public ServiceDefinition? TryRegister<TService, TImplementation>(ServiceLifetime lifetime = ServiceLifetime.Singleton)
-        where TImplementation : class, TService
-        => Has(typeof(TService)) ? null : Register<TService, TImplementation>(lifetime);
-
-    public ServiceDefinition? TryRegister<TImplementation>(ServiceLifetime lifetime = ServiceLifetime.Singleton)
-        where TImplementation : class
-        => Has(typeof(TImplementation)) ? null : Register<TImplementation>(lifetime);
-
-    public ServiceDefinition? TryRegisterInstance<TService>(TService instance) where TService : notnull
-        => Has(typeof(TService)) ? null : RegisterInstance(instance);
-
-    public void SetAlias(Type aliasType, Type targetType)
-    {
-        var def = new ServiceDefinition(aliasType, targetType, ServiceLifetime.Singleton)
-        {
-            Factory = c => c.Get(targetType)
-        };
-        _definitions[aliasType] = def;
-    }
-
-    public void Decorate<TService>(Func<TService, IOrchestraContainer, TService> decorator) where TService : class
-    {
-        if (!_definitions.TryGetValue(typeof(TService), out var innerDef))
-            throw new InvalidOperationException($"Cannot decorate \"{typeof(TService).FullName}\": service is not registered.");
-
-        var innerFactory = innerDef.Factory ?? (c => AutoWire(innerDef.ImplementationType));
-        innerDef.Instance = null;
-        innerDef.Factory = c => decorator((TService)innerFactory(c), c);
     }
 }
