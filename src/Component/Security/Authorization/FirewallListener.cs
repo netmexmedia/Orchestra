@@ -1,8 +1,8 @@
 ﻿using System.Reflection;
 using Orchestra.Component.EventDispatcher;
 using Orchestra.Component.HttpKernel.Event;
+using Orchestra.Component.Security.Authentication;
 using Orchestra.Component.Security.Core;
-using Orchestra.Contracts.EventDispatcher;
 using Orchestra.Contracts.Security;
 
 namespace Orchestra.Component.Security.Authorization;
@@ -13,23 +13,23 @@ public sealed class FirewallListener(
     IReadOnlyList<FirewallConfig>? firewalls = null,
     IReadOnlyList<AccessControlRule>? accessControlRules = null) : IEventSubscriber
 {
-    public const string UserAttributeKey = "_security_user";
+    public const string UserAttributeKey = SecurityKeys.UserAttribute;
 
     public IEnumerable<EventSubscription> GetSubscribedEvents()
         =>
         [
-            new EventSubscription(typeof(RequestEvent), (evt, _) => OnKernelRequestAsync((RequestEvent)evt), 32),
+            new EventSubscription(typeof(RequestEvent), (evt, ct) => OnKernelRequestAsync((RequestEvent)evt, ct), SecurityKeys.FirewallRequestPriority),
             new EventSubscription(typeof(ControllerEvent), (evt, _) =>
             {
                 OnKernelController((ControllerEvent)evt);
                 return Task.CompletedTask;
-            }, 16)
+            }, SecurityKeys.FirewallControllerPriority)
         ];
 
+    public Task OnKernelRequestAsync(RequestEvent @event)
+        => OnKernelRequestAsync(@event, CancellationToken.None);
 
-
-
-    public async Task OnKernelRequestAsync(RequestEvent @event)
+    public async Task OnKernelRequestAsync(RequestEvent @event, CancellationToken cancellationToken)
     {
         var path = @event.Request.PathInfo;
         var matchedFirewall = firewalls?.FirstOrDefault(f => f.Pattern.IsMatch(path));
@@ -44,14 +44,17 @@ public sealed class FirewallListener(
             if (!authenticator.Supports(@event.Request))
                 continue;
 
-            var user = await authenticator.AuthenticateAsync(@event.Request);
+            var user = await authenticator.AuthenticateAsync(@event.Request, cancellationToken);
             if (user is not null)
             {
                 securityContext.CurrentUser = user;
                 @event.Request.Attributes.Set(UserAttributeKey, user);
 
-                if (matchedFirewall is not { Stateless: true })
-                    @event.Request.Session?.Set("_security_user_id", user.UserIdentifier);
+                if (matchedFirewall is not { Stateless: true } && @event.Request.Session is not null)
+                {
+                    @event.Request.Session.Set(SecurityKeys.SessionUserId, user.UserIdentifier);
+                    @event.Request.Session.Set(SecurityKeys.SessionUser, user);
+                }
 
                 break;
             }

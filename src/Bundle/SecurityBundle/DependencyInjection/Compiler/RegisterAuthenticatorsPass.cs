@@ -1,6 +1,6 @@
 ﻿using Orchestra.Component.DependencyInjection;
 using Orchestra.Component.DependencyInjection.Compiler;
-using Orchestra.Component.Security;
+using Orchestra.Component.Security.Authentication;
 
 namespace Orchestra.Bundle.SecurityBundle.DependencyInjection.Compiler;
 
