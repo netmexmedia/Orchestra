@@ -1,4 +1,6 @@
-﻿namespace Orchestra.Component.HttpFoundation;
+﻿using Orchestra.Component.HttpFoundation.Exception;
+
+namespace Orchestra.Component.HttpFoundation;
 
 public class UploadedFile(
     string clientOriginalName,
@@ -15,14 +17,24 @@ public class UploadedFile(
 
     public async Task<string> MoveAsync(string targetDirectory, string? fileName = null, CancellationToken cancellationToken = default)
     {
-        Directory.CreateDirectory(targetDirectory);
-        var safeName = fileName ?? $"{Guid.NewGuid():N}{ClientOriginalExtension}";
-        var fullPath = Path.Combine(targetDirectory, safeName);
+        try
+        {
+            Directory.CreateDirectory(targetDirectory);
+            var safeName = fileName ?? $"{Guid.NewGuid():N}{ClientOriginalExtension}";
+            var fullPath = Path.Combine(targetDirectory, safeName);
 
-        await using var source = OpenReadStream();
-        await using var destination = File.Create(fullPath);
-        await source.CopyToAsync(destination, cancellationToken);
+            await using var source = OpenReadStream();
+            await using var destination = File.Create(fullPath);
+            await source.CopyToAsync(destination, cancellationToken);
 
-        return fullPath;
+            return fullPath;
+        }
+        catch (System.Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw new FileUploadException(
+                $"Could not move uploaded file \"{ClientOriginalName}\" to \"{targetDirectory}\".",
+                ex,
+                ClientOriginalName);
+        }
     }
 }

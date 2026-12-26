@@ -6,7 +6,12 @@ public class Response
     public int StatusCode { get; set; }
     public ParameterBag Headers { get; } = new();
 
-    public Response(string content = "", int statusCode = 200, IDictionary<string, object?>? headers = null)
+    public bool IsSuccessful => StatusCode is >= 200 and < 300;
+    public bool IsRedirection => StatusCode is >= 300 and < 400;
+    public bool IsClientError => StatusCode is >= 400 and < 500;
+    public bool IsServerError => StatusCode is >= 500 and < 600;
+
+    public Response(string content = "", int statusCode = HttpStatusCodes.Ok, IDictionary<string, object?>? headers = null)
     {
         Content = content;
         StatusCode = statusCode;
@@ -17,7 +22,7 @@ public class Response
                 Headers.Set(key, value);
         }
 
-        if (!Headers.Has("Content-Type"))
-            Headers.Set("Content-Type", "text/plain; charset=utf-8");
+        if (!Headers.Has(HttpHeaders.ContentType))
+            Headers.Set(HttpHeaders.ContentType, MediaTypes.TextPlainUtf8);
     }
 }
