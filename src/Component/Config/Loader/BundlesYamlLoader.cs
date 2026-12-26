@@ -36,7 +36,7 @@ public sealed class BundlesYamlLoader(IYamlFileParser parser, ITypeResolver type
             return false;
 
         var envs = list.Select(x => x?.ToString()).Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
-        return envs.Contains("all", StringComparer.OrdinalIgnoreCase) ||
+        return envs.Contains(ConfigKeys.AllEnvironments, StringComparer.OrdinalIgnoreCase) ||
                envs.Contains(environment, StringComparer.OrdinalIgnoreCase);
     }
 }
