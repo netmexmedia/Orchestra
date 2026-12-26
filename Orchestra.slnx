@@ -10,11 +10,9 @@
   <Folder Name="/src/Bridge/Kestrel/">
     <Project Path="src/Bridge/Kestrel/Orchestra.Bridge.Kestrel.csproj" />
   </Folder>
-  <Folder Name="/src/Bundle/">
-    <Project Path="src/Bundle/EntityFrameworkBundle/Orchestra.Bundle.EntityFrameworkBundle.csproj" />
-  </Folder>
+  <Folder Name="/src/Bundle/" />
   <Folder Name="/src/Bundle/EntityFrameworkBundle/">
-    <Project Path="src/Bundle/DoctrineBundle/Orchestra.Bundle.EntityFrameworkBundle.csproj" />
+    <Project Path="src/Bundle/EntityFrameworkBundle/Orchestra.Bundle.EntityFrameworkBundle.csproj" />
   </Folder>
   <Folder Name="/src/Bundle/FluidBundle/">
     <Project Path="src/Bundle/FluidBundle/Orchestra.Bundle.FluidBundle.csproj" />
