@@ -1,6 +1,6 @@
 ﻿using Orchestra.Bundle.FrameworkBundle;
 using Orchestra.Component.HttpFoundation;
-using Orchestra.Component.Security;
+using Orchestra.Component.Security.Authentication;
 using Orchestra.Contracts.ExpressionLanguage;
 using Orchestra.Contracts.Security;
 using Orchestra.Tests.Fixtures;

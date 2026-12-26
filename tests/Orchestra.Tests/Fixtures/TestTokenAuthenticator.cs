@@ -1,5 +1,5 @@
 ﻿using Orchestra.Component.HttpFoundation;
-using Orchestra.Component.Security;
+using Orchestra.Component.Security.Authentication;
 using Orchestra.Contracts.Security;
 
 namespace Orchestra.Tests.Fixtures;

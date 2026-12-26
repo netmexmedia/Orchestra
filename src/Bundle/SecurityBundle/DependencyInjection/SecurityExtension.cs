@@ -3,7 +3,7 @@ using Orchestra.Bundle.FrameworkBundle.DependencyInjection;
 using Orchestra.Component.Config.Definition;
 using Orchestra.Component.DependencyInjection;
 using Orchestra.Component.DependencyInjection.Compiler;
-using Orchestra.Component.Security;
+using Orchestra.Component.Security.Authentication;
 using Orchestra.Component.Security.Authorization;
 using Orchestra.Component.Security.Core;
 
