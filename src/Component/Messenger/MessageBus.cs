@@ -10,8 +10,12 @@ public class MessageBus : IMessageBus
     private readonly Dictionary<Type, List<RegisteredHandler>> _handlers = new();
     private readonly Channel<object> _asyncQueue = Channel.CreateUnbounded<object>();
 
+    public int PendingCount => _asyncQueue.Reader.Count;
+
     public void AddHandler(RegisteredHandler handler)
     {
+        ArgumentNullException.ThrowIfNull(handler);
+
         if (!_handlers.TryGetValue(handler.MessageType, out var list))
         {
             list = [];
@@ -19,12 +23,14 @@ public class MessageBus : IMessageBus
         }
 
         list.Add(handler);
-        list.Sort((a, b) => b.Priority.CompareTo(a.Priority));
+        _handlers[handler.MessageType] = list.OrderByDescending(h => h.Priority).ToList();
     }
 
     public async Task DispatchAsync<TMessage>(TMessage message, CancellationToken cancellationToken = default)
         where TMessage : class
     {
+        ArgumentNullException.ThrowIfNull(message);
+
         var messageType = message.GetType();
         if (!_handlers.TryGetValue(messageType, out var handlers) || handlers.Count == 0)
         {
@@ -35,6 +41,8 @@ public class MessageBus : IMessageBus
 
         foreach (var handler in handlers)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             if (handler.IsAsync)
             {
                 hasAsync = true;
@@ -58,13 +66,7 @@ public class MessageBus : IMessageBus
         {
             while (_asyncQueue.Reader.TryRead(out var message))
             {
-                if (_handlers.TryGetValue(message.GetType(), out var handlers))
-                {
-                    foreach (var handler in handlers.Where(h => h.IsAsync))
-                    {
-                        await handler.Callback(message, cancellationToken);
-                    }
-                }
+                await ProcessAsyncHandlersAsync(message, cancellationToken);
 
                 processed++;
                 if (maxMessages.HasValue && processed >= maxMessages.Value)
@@ -73,5 +75,30 @@ public class MessageBus : IMessageBus
         }
 
         return processed;
+    }
+
+    public async Task<int> DrainAsync(CancellationToken cancellationToken = default)
+    {
+        var processed = 0;
+
+        while (_asyncQueue.Reader.TryRead(out var message))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await ProcessAsyncHandlersAsync(message, cancellationToken);
+            processed++;
+        }
+
+        return processed;
+    }
+
+    private async Task ProcessAsyncHandlersAsync(object message, CancellationToken cancellationToken)
+    {
+        if (_handlers.TryGetValue(message.GetType(), out var handlers))
+        {
+            foreach (var handler in handlers.Where(h => h.IsAsync))
+            {
+                await handler.Callback(message, cancellationToken);
+            }
+        }
     }
 }
