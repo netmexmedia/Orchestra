@@ -19,17 +19,15 @@ public static partial class RouteCompiler
 
         foreach (Match match in PlaceholderRegex().Matches(path))
         {
-            // Escape literal path text before placeholder
             var literal = path[lastIndex..match.Index];
             patternBuilder.Append(Regex.Escape(literal));
 
             var varName = match.Groups[1].Value;
             var inlineRegex = match.Groups[2].Success ? match.Groups[2].Value : null;
 
-            // Priority: explicit Requirements dict -> inline <regex> -> default [^/]+
             var constraint = requirements.TryGetValue(varName, out var req)
                 ? req
-                : inlineRegex ?? "[^/]+";
+                : inlineRegex ?? RoutingKeys.DefaultPlaceholderPattern;
 
             variables.Add(varName);
             patternBuilder.Append($"(?<{varName}>{constraint})");
@@ -37,7 +35,6 @@ public static partial class RouteCompiler
             lastIndex = match.Index + match.Length;
         }
 
-        // Append any remaining literal suffix
         patternBuilder.Append(Regex.Escape(path[lastIndex..]));
         patternBuilder.Append('$');
 

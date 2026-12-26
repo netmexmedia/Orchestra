@@ -4,7 +4,7 @@ namespace Orchestra.Component.Routing.Matcher;
 
 public class UrlMatcher(RouteCollection routes)
 {
-    public Dictionary<string, object?> Match(string pathInfo, string httpMethod = "GET")
+    public Dictionary<string, object?> Match(string pathInfo, string httpMethod = RoutingKeys.DefaultMethod)
     {
         var normalizedPath = "/" + pathInfo.Trim('/');
         var normalizedMethod = httpMethod.ToUpperInvariant();
@@ -16,7 +16,6 @@ public class UrlMatcher(RouteCollection routes)
             if (!match.Success)
                 continue;
 
-            // Path matched! Now verify HTTP method constraints
             if (route.Methods.Count > 0 && !route.Methods.Contains(normalizedMethod))
             {
                 foreach (var m in route.Methods)
@@ -24,10 +23,9 @@ public class UrlMatcher(RouteCollection routes)
                 continue;
             }
 
-            // Build matched attributes bag (defaults + _route + extracted placeholders)
             var attributes = new Dictionary<string, object?>(route.Defaults)
             {
-                ["_route"] = route.Name
+                [RoutingKeys.RouteAttribute] = route.Name
             };
 
             foreach (var varName in route.VariableNames)
