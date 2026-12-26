@@ -1,0 +1,29 @@
+name: Build & Test
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore tests/Orchestra.Tests/Orchestra.Tests.csproj
+
+      - name: Build solution
+        run: dotnet build tests/Orchestra.Tests/Orchestra.Tests.csproj --no-restore --configuration Release
+
+      - name: Run xUnit test suite
+        run: dotnet test tests/Orchestra.Tests/Orchestra.Tests.csproj --no-build --configuration Release --verbosity normal

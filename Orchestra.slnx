@@ -1,7 +1,4 @@
 <Solution>
-  <Folder Name="/sandbox/">
-    <Project Path="sandbox/DemoApp/DemoApp.csproj" />
-  </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/Bridge/" />
   <Folder Name="/src/Bridge/EntityFrameworkCore/">
@@ -15,7 +12,7 @@
   </Folder>
   <Folder Name="/src/Bundle/" />
   <Folder Name="/src/Bundle/EntityFrameworkBundle/">
-    <Project Path="src/Bundle/DoctrineBundle/Orchestra.Bundle.EntityFrameworkBundle.csproj" />
+    <Project Path="src/Bundle/EntityFrameworkBundle/Orchestra.Bundle.EntityFrameworkBundle.csproj" />
   </Folder>
   <Folder Name="/src/Bundle/FluidBundle/">
     <Project Path="src/Bundle/FluidBundle/Orchestra.Bundle.FluidBundle.csproj" />

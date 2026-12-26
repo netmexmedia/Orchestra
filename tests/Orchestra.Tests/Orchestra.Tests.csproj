@@ -20,7 +20,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Bundle\FrameworkBundle\Orchestra.Bundle.FrameworkBundle.csproj" />
-    <ProjectReference Include="..\..\sandbox\DemoApp\DemoApp.csproj" />
+    <ProjectReference Include="..\..\src\Bundle\SecurityBundle\Orchestra.Bundle.SecurityBundle.csproj" />
+    <ProjectReference Include="..\..\src\Bundle\EntityFrameworkBundle\Orchestra.Bundle.EntityFrameworkBundle.csproj" />
+    <ProjectReference Include="..\..\src\Bundle\FluidBundle\Orchestra.Bundle.FluidBundle.csproj" />
+    <ProjectReference Include="..\..\src\Bundle\MessengerBundle\Orchestra.Bundle.MessengerBundle.csproj" />
+    <ProjectReference Include="..\..\src\Bundle\WebProfilerBundle\Orchestra.Bundle.WebProfilerBundle.csproj" />
+    <ProjectReference Include="..\..\src\Bundle\MakerBundle\Orchestra.Bundle.MakerBundle.csproj" />
   </ItemGroup>
 
   <ItemGroup>
