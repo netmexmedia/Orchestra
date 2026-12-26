@@ -1,4 +1,6 @@
-﻿namespace Orchestra.Component.Console;
+﻿using Orchestra.Component.Console.Exception;
+
+namespace Orchestra.Component.Console.Input;
 
 public class ConsoleInput
 {
@@ -14,11 +16,11 @@ public class ConsoleInput
 
         foreach (var arg in args)
         {
-            if (arg.StartsWith("--", StringComparison.Ordinal))
+            if (arg.StartsWith(ConsoleConstants.LongOptionPrefix, StringComparison.Ordinal))
             {
-                _flags.Add(arg[2..]);
+                _flags.Add(arg[ConsoleConstants.LongOptionPrefix.Length..]);
             }
-            else if (arg.StartsWith('-') && arg.Length == 2)
+            else if (arg.StartsWith(ConsoleConstants.ShortOptionPrefix) && arg.Length == 2)
             {
                 var shortFlag = arg[1..];
                 _flags.Add(shortFlag);
@@ -39,7 +41,7 @@ public class ConsoleInput
                 var def = definitions[i];
                 var val = i < _positionalArgs.Count ? _positionalArgs[i] : def.DefaultValue;
                 if (def.Required && string.IsNullOrWhiteSpace(val))
-                    throw new InvalidOperationException($"Not enough arguments (missing: \"{def.Name}\").");
+                    throw new MissingInputException(def.Name);
 
                 _namedArguments[def.Name] = val;
             }

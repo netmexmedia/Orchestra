@@ -1,4 +1,6 @@
-﻿using Orchestra.Component.Console;
+﻿using Orchestra.Component.Console.Attribute;
+using Orchestra.Component.Console.Input;
+using Orchestra.Component.Console.Output;
 using Orchestra.Component.DependencyInjection;
 
 namespace Orchestra.Bundle.FrameworkBundle.Command;

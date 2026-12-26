@@ -1,4 +1,7 @@
-﻿namespace Orchestra.Component.Console;
+﻿using Orchestra.Component.Console.Input;
+using Orchestra.Component.Console.Output;
+
+namespace Orchestra.Component.Console.Style;
 
 public class OrchestraStyle(ConsoleInput input, ConsoleOutput output) : ConsoleOutput
 {
@@ -29,7 +32,7 @@ public class OrchestraStyle(ConsoleInput input, ConsoleOutput output) : ConsoleO
     public void Note(string message)
     {
         System.Console.ForegroundColor = ConsoleColor.DarkYellow;
-        WriteLine($" ! [NOTE] {message}");
+        WriteLine($"{ConsoleConstants.NotePrefix}{message}");
         System.Console.ResetColor();
     }
 

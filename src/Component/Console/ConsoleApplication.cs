@@ -1,23 +1,44 @@
-﻿namespace Orchestra.Component.Console;
+﻿using System.Reflection;
+using Orchestra.Component.Console.Attribute;
+using Orchestra.Component.Console.Exception;
+using Orchestra.Component.Console.Input;
+using Orchestra.Component.Console.Output;
 
-public class ConsoleApplication(string appName = "Orchestra Console", string version = "0.2.0")
+namespace Orchestra.Component.Console;
+
+public class ConsoleApplication(
+    string appName = ConsoleConstants.DefaultAppName,
+    string version = ConsoleConstants.DefaultVersion)
 {
     private readonly Dictionary<string, Command> _commands = new(StringComparer.OrdinalIgnoreCase);
 
+    public IReadOnlyDictionary<string, Command> Commands => _commands;
+
     public void Add(Command command)
     {
+        ArgumentNullException.ThrowIfNull(command);
+
+        if (string.IsNullOrWhiteSpace(command.Name) &&
+            command.GetType().GetCustomAttribute<AsCommandAttribute>() is { } attr)
+        {
+            command.Name = attr.Name;
+            if (string.IsNullOrWhiteSpace(command.Description))
+                command.Description = attr.Description;
+        }
+
         if (string.IsNullOrWhiteSpace(command.Name))
-            throw new InvalidOperationException($"Command \"{command.GetType().Name}\" must have a non-empty Name.");
+            throw new InvalidCommandException($"Command \"{command.GetType().Name}\" must have a non-empty Name.");
 
         command.Configure();
         _commands[command.Name] = command;
     }
 
-    public async Task<int> RunAsync(string[] args, CancellationToken cancellationToken = default)
-    {
-        var output = new ConsoleOutput();
+    public Task<int> RunAsync(string[] args, CancellationToken cancellationToken = default)
+        => RunAsync(args, new ConsoleOutput(), cancellationToken);
 
-        if (args.Length == 0 || args[0] is "list" or "--help" or "-h")
+    public async Task<int> RunAsync(string[] args, ConsoleOutput output, CancellationToken cancellationToken = default)
+    {
+        if (args.Length == 0 || args[0] is ConsoleConstants.ListCommand or ConsoleConstants.HelpLongOption or ConsoleConstants.HelpShortOption)
         {
             PrintCommandList(output);
             return Command.Success;
@@ -32,7 +53,7 @@ public class ConsoleApplication(string appName = "Orchestra Console", string ver
         }
 
         var rawArgs = args[1..];
-        if (rawArgs.Any(a => a is "--help" or "-h"))
+        if (rawArgs.Any(a => a is ConsoleConstants.HelpLongOption or ConsoleConstants.HelpShortOption))
         {
             PrintCommandHelp(command, output);
             return Command.Success;
@@ -43,7 +64,7 @@ public class ConsoleApplication(string appName = "Orchestra Console", string ver
             var input = new ConsoleInput(rawArgs, command.ArgumentDefinitions, command.OptionDefinitions);
             return await command.ExecuteAsync(input, output, cancellationToken);
         }
-        catch (Exception ex)
+        catch (System.Exception ex)
         {
             output.Error(ex.Message);
             return Command.Failure;
