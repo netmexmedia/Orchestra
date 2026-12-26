@@ -5,7 +5,7 @@ using Orchestra.Component.Console.Style;
 
 namespace Orchestra.Component.Scheduler.Command;
 
-[AsCommand("debug:scheduler", "Displays all registered periodic tasks and their next run times")]
+[AsCommand(SchedulerConstants.DebugCommandName, SchedulerConstants.DebugCommandDescription)]
 public class DebugSchedulerCommand(TaskScheduler scheduler) : Console.Command
 {
     public override Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)
