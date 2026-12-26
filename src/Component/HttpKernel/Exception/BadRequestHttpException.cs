@@ -1,3 +1,6 @@
-﻿namespace Orchestra.Component.HttpKernel.Exception;
+﻿using Orchestra.Component.HttpFoundation;
 
-public class BadRequestHttpException(string message, System.Exception? inner = null) : System.Exception(message, inner);
+namespace Orchestra.Component.HttpKernel.Exception;
+
+public class BadRequestHttpException(string message, System.Exception? inner = null)
+    : HttpException(HttpStatusCodes.BadRequest, message, inner);

@@ -1,5 +1,6 @@
 ﻿using System.Reflection;
 using Orchestra.Component.HttpFoundation;
+using Orchestra.Component.HttpKernel.Exception;
 
 namespace Orchestra.Component.HttpKernel.Controller.ArgumentResolver;
 
@@ -25,7 +26,8 @@ public class ArgumentResolver(IEnumerable<IArgumentValueResolver> resolvers)
             }
             else
             {
-                throw new InvalidOperationException(
+                throw new ArgumentResolutionException(
+                    param.Name ?? $"arg{i}",
                     $"Controller \"{method.DeclaringType?.Name}.{method.Name}\" requires parameter \"{param.Name}\" ({param.ParameterType.Name}), which could not be resolved.");
             }
         }

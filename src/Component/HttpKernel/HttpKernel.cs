@@ -2,6 +2,7 @@
 using Orchestra.Component.HttpFoundation;
 using Orchestra.Component.HttpKernel.Controller.ArgumentResolver;
 using Orchestra.Component.HttpKernel.Event;
+using Orchestra.Component.HttpKernel.Exception;
 using Orchestra.Component.Routing.Exception;
 using Orchestra.Component.Routing.Loader;
 using Orchestra.Contracts.HttpKernel;
@@ -25,7 +26,7 @@ public class HttpKernel(
             }
 
             // 2. Resolve Controller
-            var controllerRef = request.Attributes.Get<ControllerReference>("_controller")
+            var controllerRef = request.Attributes.Get<ControllerReference>(HttpKernelAttributes.Controller)
                 ?? throw new ResourceNotFoundException($"Unable to find the controller for path \"{request.PathInfo}\".");
 
             var controllerInstance = container.Get(controllerRef.ControllerType);
@@ -57,7 +58,7 @@ public class HttpKernel(
                 var viewEvent = await dispatcher.DispatchAsync(new ViewEvent(request, rawResult), cancellationToken);
                 if (!viewEvent.HasResponse)
                 {
-                    throw new InvalidOperationException(
+                    throw new ControllerViewException(
                         $"Controller \"{controllerRef.ControllerType.Name}.{controllerRef.Method.Name}\" must return a Response (or register a kernel.view listener).");
                 }
                 response = viewEvent.Response!;
@@ -68,7 +69,6 @@ public class HttpKernel(
         }
         catch (System.Exception ex)
         {
-            // Unwrap TargetInvocationException thrown by MethodInfo.Invoke
             var actualEx = ex is System.Reflection.TargetInvocationException tie && tie.InnerException is not null
                 ? tie.InnerException
                 : ex;

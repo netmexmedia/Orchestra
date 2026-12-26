@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using System.Globalization;
+using System.Reflection;
 using Orchestra.Component.HttpFoundation;
 
 namespace Orchestra.Component.HttpKernel.Controller.ArgumentResolver;
@@ -17,6 +18,6 @@ public class RequestAttributeValueResolver : IArgumentValueResolver
         if (targetType.IsInstanceOfType(rawValue))
             return rawValue;
 
-        return Convert.ChangeType(rawValue, targetType);
+        return Convert.ChangeType(rawValue, targetType, CultureInfo.InvariantCulture);
     }
 }

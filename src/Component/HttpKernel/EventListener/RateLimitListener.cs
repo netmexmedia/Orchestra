@@ -2,7 +2,6 @@
 using System.Reflection;
 using Orchestra.Component.EventDispatcher;
 using Orchestra.Component.HttpKernel.Attribute;
-using Orchestra.Component.HttpKernel.Controller;
 using Orchestra.Component.HttpKernel.Event;
 using Orchestra.Component.HttpKernel.Exception;
 
@@ -26,8 +25,9 @@ public class RateLimitListener : IEventSubscriber
 
         if (limitAttr is null) return;
 
-        var clientKey = @event.Request.Headers.Get<string>("X-API-Token")
-                        ?? @event.Request.Headers.Get<string>("X-Forwarded-For")
+        var clientKey = @event.Request.Headers.Get<string>(HttpKernelHeaders.ApiToken)
+                        ?? @event.Request.Headers.Get<string>(HttpKernelHeaders.ForwardedFor)
+                        ?? @event.Request.ClientIp
                         ?? "anonymous";
 
         var bucketKey = $"{@event.ControllerInstance.GetType().Name}.{@event.ControllerMethod.Name}:{clientKey}";
@@ -43,8 +43,8 @@ public class RateLimitListener : IEventSubscriber
         var remaining = Math.Max(0, limitAttr.Limit - updated.Count);
         var retryAfter = Math.Max(1, (int)Math.Ceiling((updated.ResetAt - now).TotalSeconds));
 
-        @event.Request.Attributes.Set("_ratelimit.limit", limitAttr.Limit);
-        @event.Request.Attributes.Set("_ratelimit.remaining", remaining);
+        @event.Request.Attributes.Set(HttpKernelAttributes.RateLimitLimit, limitAttr.Limit);
+        @event.Request.Attributes.Set(HttpKernelAttributes.RateLimitRemaining, remaining);
 
         if (updated.Count > limitAttr.Limit)
         {
@@ -52,12 +52,12 @@ public class RateLimitListener : IEventSubscriber
         }
     }
 
-    private void OnKernelResponse(ResponseEvent @event)
+    private static void OnKernelResponse(ResponseEvent @event)
     {
-        if (@event.Request.Attributes.Has("_ratelimit.limit"))
+        if (@event.Request.Attributes.Has(HttpKernelAttributes.RateLimitLimit))
         {
-            @event.Response.Headers.Set("X-RateLimit-Limit", @event.Request.Attributes.Get("_ratelimit.limit"));
-            @event.Response.Headers.Set("X-RateLimit-Remaining", @event.Request.Attributes.Get("_ratelimit.remaining"));
+            @event.Response.Headers.Set(HttpKernelHeaders.RateLimitLimit, @event.Request.Attributes.Get(HttpKernelAttributes.RateLimitLimit));
+            @event.Response.Headers.Set(HttpKernelHeaders.RateLimitRemaining, @event.Request.Attributes.Get(HttpKernelAttributes.RateLimitRemaining));
         }
     }
 }

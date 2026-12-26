@@ -13,7 +13,7 @@ public class RouterListener(UrlMatcher matcher) : IEventSubscriber
 
     private void OnKernelRequest(RequestEvent @event)
     {
-        if (@event.Request.Attributes.Has("_controller"))
+        if (@event.Request.Attributes.Has(HttpKernelAttributes.Controller))
             return;
 
         var parameters = matcher.Match(@event.Request.PathInfo, @event.Request.Method);
