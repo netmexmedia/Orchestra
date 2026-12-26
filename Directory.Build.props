@@ -8,4 +8,8 @@
     <Description>A Symfony-inspired, component-based full-stack web framework for .NET 10.</Description>
     <PackageOutputPath>$(MSBuildThisFileDirectory)artifacts\nupkgs</PackageOutputPath>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\config\**\*.yaml" />
+  </ItemGroup>
 </Project>

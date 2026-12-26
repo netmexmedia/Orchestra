@@ -1,0 +1,8 @@
+﻿bundles:
+  Orchestra.Bundle.FrameworkBundle.FrameworkBundle: [all]
+  Orchestra.Bundle.SecurityBundle.SecurityBundle: [all]
+  Orchestra.Bundle.EntityFrameworkBundle.EntityFrameworkBundle: [all]
+  Orchestra.Bundle.FluidBundle.FluidBundle: [all]
+  Orchestra.Bundle.MessengerBundle.MessengerBundle: [all]
+  Orchestra.Bundle.WebProfilerBundle.WebProfilerBundle: [dev]
+  Orchestra.Bundle.MakerBundle.MakerBundle: [dev]

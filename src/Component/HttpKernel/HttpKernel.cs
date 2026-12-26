@@ -11,7 +11,7 @@ namespace Orchestra.Component.HttpKernel;
 public class HttpKernel(
     EventDispatcher.EventDispatcher dispatcher,
     IOrchestraContainer container,
-    ArgumentResolver argumentResolver) : IHttpKernel<Request, Response>
+    ArgumentResolver argumentResolver) : IHttpKernel
 {
     public async Task<Response> HandleAsync(Request request, CancellationToken cancellationToken = default)
     {

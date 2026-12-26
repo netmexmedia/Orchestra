@@ -1,0 +1,3 @@
+﻿entity_framework:
+  dbal:
+    url: '%env(DATABASE_URL)%'

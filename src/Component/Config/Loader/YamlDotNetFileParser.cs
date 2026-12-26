@@ -1,4 +1,5 @@
-﻿using YamlDotNet.Serialization;
+﻿using Orchestra.Contracts.Config;
+using YamlDotNet.Serialization;
 
 namespace Orchestra.Component.Config.Loader;
 
@@ -8,7 +9,14 @@ public sealed class YamlDotNetFileParser : IYamlFileParser
 
     public Dictionary<string, object?> ParseFile(string filePath)
     {
-        var raw = _deserializer.Deserialize<object>(File.ReadAllText(filePath));
+        using var stream = File.OpenRead(filePath);
+        return ParseStream(stream);
+    }
+
+    public Dictionary<string, object?> ParseStream(Stream stream)
+    {
+        using var reader = new StreamReader(stream);
+        var raw = _deserializer.Deserialize<object>(reader);
         return Normalize(raw) as Dictionary<string, object?>
                ?? new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
     }

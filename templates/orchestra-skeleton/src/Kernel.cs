@@ -1,8 +1,9 @@
 ﻿using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Orchestra.Bridge.EntityFrameworkCore;
-using Orchestra.Bundle.DoctrineBundle;
+using Orchestra.Bundle.EntityFrameworkBundle;
 using Orchestra.Bundle.FluidBundle;
+using Orchestra.Bundle.FluidBundle.DependencyInjection;
 using Orchestra.Bundle.FrameworkBundle;
 using Orchestra.Bundle.MakerBundle;
 using Orchestra.Bundle.MessengerBundle;
@@ -28,11 +29,12 @@ public sealed class Kernel
 
         Inner = new OrchestraKernel()
             .LoadDotEnv(projectDir)
+            .SetProjectDirectory(projectDir)
             .SetConfigDirectory(Path.Combine(projectDir, "config"))
             .SetTranslationsDirectory(Path.Combine(projectDir, "translations"))
             .SetAssetsDirectory(Path.Combine(projectDir, "assets"))
             .AddBundle<SecurityBundle>()
-            .AddBundle<DoctrineBundle>()
+            .AddBundle<EntityFrameworkBundle>()
             .AddBundle<MessengerBundle>()
             .AddBundle<FluidBundle>()
             .AddBundle<WebProfilerBundle>()

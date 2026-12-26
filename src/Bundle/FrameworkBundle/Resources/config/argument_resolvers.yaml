@@ -1,0 +1,28 @@
+﻿services:
+  Orchestra.Component.HttpKernel.Controller.ArgumentResolver.RequestValueResolver:
+    tags:
+      - { name: controller.argument_value_resolver, priority: 100 }
+
+  Orchestra.Component.HttpKernel.Controller.ArgumentResolver.RequestAttributeValueResolver:
+    tags:
+      - { name: controller.argument_value_resolver, priority: 90 }
+
+  Orchestra.Component.HttpKernel.Controller.ArgumentResolver.RequestPayloadValueResolver:
+    tags:
+      - { name: controller.argument_value_resolver, priority: 85 }
+
+  Orchestra.Component.HttpKernel.Controller.ArgumentResolver.UploadedFileValueResolver:
+    tags:
+      - { name: controller.argument_value_resolver, priority: 80 }
+
+  Orchestra.Component.Security.CurrentUserValueResolver:
+    tags:
+      - { name: controller.argument_value_resolver, priority: 70 }
+
+  Orchestra.Component.HttpKernel.Controller.ArgumentResolver.EntityValueResolver:
+    tags:
+      - { name: controller.argument_value_resolver, priority: 60 }
+
+  Orchestra.Component.HttpKernel.Controller.ArgumentResolver.ServiceValueResolver:
+    tags:
+      - { name: controller.argument_value_resolver, priority: 10 }

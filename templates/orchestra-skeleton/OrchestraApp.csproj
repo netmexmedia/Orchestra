@@ -14,7 +14,7 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
     <PackageReference Include="Orchestra.Bundle.FrameworkBundle" Version="1.0.0" />
     <PackageReference Include="Orchestra.Bundle.SecurityBundle" Version="1.0.0" />
-    <PackageReference Include="Orchestra.Bundle.DoctrineBundle" Version="1.0.0" />
+    <PackageReference Include="Orchestra.Bundle.EntityFrameworkBundle" Version="1.0.0" />
     <PackageReference Include="Orchestra.Bundle.FluidBundle" Version="1.0.0" />
     <PackageReference Include="Orchestra.Bundle.MessengerBundle" Version="1.0.0" />
     <PackageReference Include="Orchestra.Bundle.WebProfilerBundle" Version="1.0.0" />

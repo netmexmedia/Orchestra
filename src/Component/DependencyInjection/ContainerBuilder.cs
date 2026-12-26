@@ -15,6 +15,8 @@ public class ContainerBuilder : IOrchestraContainer
 
     public IReadOnlyDictionary<Type, ServiceDefinition> Definitions => _definitions;
 
+    public bool HasParameter(string name) => _parameters.ContainsKey(name);
+    
     public ServiceDefinition Register<TService, TImplementation>(ServiceLifetime lifetime = ServiceLifetime.Singleton)
         where TImplementation : class, TService
     {

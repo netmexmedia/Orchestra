@@ -3,7 +3,7 @@ using Orchestra.Component.Console;
 
 namespace Orchestra.Bridge.EntityFrameworkCore;
 
-[AsCommand("doctrine:migrations:diff", "Generates a new Version*.cs migration from your [Entity] models")]
+[AsCommand("ef:migrations:diff", "Generates a new Version*.cs migration from your [Entity] models")]
 public class MigrationsDiffCommand(OrchestraEntityManager em) : Command
 {
     public override async Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)

@@ -1,0 +1,15 @@
+﻿services:
+  Orchestra.Component.Messenger.MessageBus:
+    class: Orchestra.Component.Messenger.MessageBus
+
+  Orchestra.Contracts.Messenger.IMessageBus: '@Orchestra.Component.Messenger.MessageBus'
+
+  Orchestra.Component.Scheduler.TaskScheduler:
+    class: Orchestra.Component.Scheduler.TaskScheduler
+
+  Orchestra.Component.Mailer.DsnMailer:
+    class: Orchestra.Component.Mailer.DsnMailer
+    arguments:
+      - '%messenger.mailer_dsn%'
+
+  Orchestra.Contracts.Mailer.IMailer: '@Orchestra.Component.Mailer.DsnMailer'

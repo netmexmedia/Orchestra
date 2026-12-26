@@ -1,6 +1,7 @@
 ﻿using System.Reflection;
 using Orchestra.Component.Config.Definition;
 using Orchestra.Component.DependencyInjection;
+using Orchestra.Contracts.Config;
 
 namespace Orchestra.Component.Config.Loader;
 
@@ -9,6 +10,24 @@ public sealed class YamlServiceLoader(IYamlFileParser parser, ITypeResolver type
     private static readonly MethodInfo RegisterGenericMethod = typeof(ContainerBuilder)
         .GetMethods(BindingFlags.Public | BindingFlags.Instance)
         .First(m => m.Name == nameof(ContainerBuilder.Register) && m.GetGenericArguments().Length == 2);
+
+    public void LoadEmbeddedResources(Assembly bundleAssembly, ContainerBuilder container)
+    {
+        var resourceNames = bundleAssembly.GetManifestResourceNames()
+            .Where(n => n.Contains(ConfigKeys.EmbeddedConfigSegment, StringComparison.OrdinalIgnoreCase) &&
+                        n.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(n => n, StringComparer.Ordinal);
+
+        foreach (var resourceName in resourceNames)
+        {
+            using var stream = bundleAssembly.GetManifestResourceStream(resourceName);
+            if (stream is null) continue;
+
+            var doc = parser.ParseStream(stream);
+            LoadParameters(doc, container);
+            LoadServices(doc, container);
+        }
+    }
 
     public void Load(string configDirectory, ContainerBuilder container, string environment)
     {
@@ -67,9 +86,16 @@ public sealed class YamlServiceLoader(IYamlFileParser parser, ITypeResolver type
             return;
         }
 
-        var implType = map.TryGetValue(ConfigKeys.ServiceClass, out var classObj) && classObj is string className
-            ? typeResolver.Resolve(className) ?? serviceType
-            : serviceType;
+        Type implType;
+        if (map.TryGetValue(ConfigKeys.ServiceClass, out var classObj) && classObj is string className)
+        {
+            implType = typeResolver.Resolve(className)
+                ?? throw new InvalidOperationException($"Cannot resolve service implementation class \"{className}\" for \"{serviceKey}\".");
+        }
+        else
+        {
+            implType = serviceType;
+        }
 
         var lifetime = map.TryGetValue(ConfigKeys.ServiceLifetime, out var ltObj) &&
                        Enum.TryParse<ServiceLifetime>(ltObj?.ToString(), ignoreCase: true, out var parsedLifetime)
@@ -77,7 +103,44 @@ public sealed class YamlServiceLoader(IYamlFileParser parser, ITypeResolver type
             : ServiceLifetime.Singleton;
 
         RegisterGenericMethod.MakeGenericMethod(serviceType, implType).Invoke(container, [lifetime]);
-        ApplyTags(map, container.Definitions[serviceType]);
+        var definition = container.Definitions[serviceType];
+        definition.Factory = null;
+
+        if (map.TryGetValue(ConfigKeys.ServiceArguments, out var argsObj) && argsObj is IEnumerable<object?> rawArgs)
+        {
+            var argList = rawArgs.ToList();
+            definition.Factory = c =>
+            {
+                var resolvedArgs = argList.Select(arg => ResolveArgument(arg, c)).ToArray();
+                return Activator.CreateInstance(implType, resolvedArgs)
+                       ?? throw new InvalidOperationException($"Failed to instantiate \"{implType.FullName}\" with YAML arguments.");
+            };
+        }
+
+        ApplyTags(map, definition);
+    }
+
+    private object? ResolveArgument(object? rawArg, IOrchestraContainer container)
+    {
+        if (rawArg is not string str)
+            return rawArg;
+
+        if (str.StartsWith(ConfigKeys.AliasPrefix))
+        {
+            var refType = typeResolver.Resolve(str[1..])
+                ?? throw new InvalidOperationException($"Unknown service reference \"{str}\" in YAML configuration.");
+            return container.Get(refType);
+        }
+
+        if (str.Length > 2 && str.StartsWith('%') && str.EndsWith('%'))
+        {
+            var paramName = str[1..^1];
+            return container is ContainerBuilder cb && cb.HasParameter(paramName)
+                ? cb.GetParameter(paramName)
+                : ConfigurationTree.ResolvePlaceholders(str);
+        }
+
+        return str;
     }
 
     private void RegisterAlias(Type serviceType, string targetTypeName, ContainerBuilder container)

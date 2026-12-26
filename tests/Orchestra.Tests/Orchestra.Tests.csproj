@@ -23,4 +23,10 @@
     <ProjectReference Include="..\..\sandbox\DemoApp\DemoApp.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Bridge\EntityFrameworkCore\" />
+    <Folder Include="Bridge\Fluid\" />
+    <Folder Include="Component\Messenger\" />
+  </ItemGroup>
+
 </Project>

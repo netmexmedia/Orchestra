@@ -2,21 +2,24 @@
 
 namespace Orchestra.Component.Security.Core;
 
-public class SecurityContext
+public sealed class SecurityContext(RoleHierarchy? hierarchy = null)
 {
-    private sealed class UserHolder
-    {
-        public IUser? User;
-    }
+    public IUser? User { get; set; }
 
-    private static readonly AsyncLocal<UserHolder> CurrentHolder = new();
-
-    public IUser? User
+    public IUser? CurrentUser
     {
-        get => (CurrentHolder.Value ??= new UserHolder()).User;
-        set => (CurrentHolder.Value ??= new UserHolder()).User = value;
+        get => User;
+        set => User = value;
     }
 
     public bool IsGranted(string role)
-        => User is not null && User.Roles.Contains(role, StringComparer.OrdinalIgnoreCase);
+    {
+        if (User is null)
+            return false;
+
+        if (hierarchy is not null)
+            return hierarchy.GetReachableRoles(User.Roles).Contains(role);
+
+        return User.Roles.Contains(role, StringComparer.OrdinalIgnoreCase);
+    }
 }

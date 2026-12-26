@@ -2,7 +2,7 @@
 
 namespace Orchestra.Bridge.EntityFrameworkCore;
 
-[AsCommand("doctrine:migrations:status", "Displays the execution status of all migrations")]
+[AsCommand("ef:migrations:status", "Displays the execution status of all migrations")]
 public class MigrationsStatusCommand(MigrationExecutor executor) : Command
 {
     public override async Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)

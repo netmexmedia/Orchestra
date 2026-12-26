@@ -7,6 +7,7 @@ namespace Orchestra.Component.Translation;
 public class JsonFileTranslator(string translationsDirectory, string defaultLocale = "en") : ITranslator
 {
     private readonly ConcurrentDictionary<string, Dictionary<string, string>> _catalogs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly string _defaultLocale = defaultLocale;
 
     public string Locale { get; set; } = defaultLocale;
 
@@ -16,8 +17,8 @@ public class JsonFileTranslator(string translationsDirectory, string defaultLoca
         var activeLocale = string.IsNullOrWhiteSpace(locale) ? Locale : locale;
 
         var message = Lookup(activeDomain, activeLocale, id)
-                      ?? (!activeLocale.Equals(defaultLocale, StringComparison.OrdinalIgnoreCase)
-                          ? Lookup(activeDomain, defaultLocale, id)
+                      ?? (!activeLocale.Equals(_defaultLocale, StringComparison.OrdinalIgnoreCase)
+                          ? Lookup(activeDomain, _defaultLocale, id)
                           : null)
                       ?? id;
 

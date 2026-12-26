@@ -2,7 +2,7 @@
 
 namespace Orchestra.Bridge.EntityFrameworkCore;
 
-[AsCommand("doctrine:migrations:migrate", "Executes all pending database migrations")]
+[AsCommand("ef:migrations:migrate", "Executes all pending database migrations")]
 public class MigrationsMigrateCommand(MigrationExecutor executor) : Command
 {
     public override async Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)

@@ -1,0 +1,26 @@
+﻿services:
+  Orchestra.Component.HttpKernel.EventListener.SessionListener:
+    tags:
+      - kernel.event_subscriber
+
+  Orchestra.Component.HttpKernel.EventListener.RouterListener:
+    tags:
+      - kernel.event_subscriber
+
+  Orchestra.Component.HttpKernel.EventListener.RateLimitListener:
+    tags:
+      - kernel.event_subscriber
+
+  Orchestra.Component.HttpKernel.EventListener.JsonViewListener:
+    tags:
+      - kernel.event_subscriber
+
+  Orchestra.Component.HttpKernel.EventListener.CacheListener:
+    tags:
+      - kernel.event_subscriber
+
+  Orchestra.Component.HttpKernel.EventListener.ExceptionListener:
+    arguments:
+      - '%kernel.debug%'
+    tags:
+      - kernel.event_subscriber

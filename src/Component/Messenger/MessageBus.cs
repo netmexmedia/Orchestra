@@ -1,4 +1,5 @@
 ﻿using System.Threading.Channels;
+using Orchestra.Component.Messenger.Exception;
 using Orchestra.Component.Messenger.Handler;
 using Orchestra.Contracts.Messenger;
 
@@ -27,7 +28,7 @@ public class MessageBus : IMessageBus
         var messageType = message.GetType();
         if (!_handlers.TryGetValue(messageType, out var handlers) || handlers.Count == 0)
         {
-            throw new InvalidOperationException($"No handler registered for message \"{messageType.FullName}\".");
+            throw new NoHandlerForMessageException(messageType);
         }
 
         var hasAsync = false;

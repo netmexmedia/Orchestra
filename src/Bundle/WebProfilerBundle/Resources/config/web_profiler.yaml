@@ -1,0 +1,17 @@
+﻿services:
+  Orchestra.Bundle.WebProfilerBundle.Profiler.ProfilerStorage:
+    class: Orchestra.Bundle.WebProfilerBundle.Profiler.ProfilerStorage
+    arguments:
+      - '%web_profiler.max_profiles%'
+
+  Orchestra.Bundle.WebProfilerBundle.Profiler.WebDebugToolbarRenderer:
+    class: Orchestra.Bundle.WebProfilerBundle.Profiler.WebDebugToolbarRenderer
+
+  Orchestra.Bundle.WebProfilerBundle.EventListener.WebProfilerListener:
+    class: Orchestra.Bundle.WebProfilerBundle.EventListener.WebProfilerListener
+    arguments:
+      - '@Orchestra.Bundle.WebProfilerBundle.Profiler.ProfilerStorage'
+      - '@Orchestra.Bundle.WebProfilerBundle.Profiler.WebDebugToolbarRenderer'
+      - '%web_profiler.toolbar%'
+    tags:
+      - kernel.event_subscriber

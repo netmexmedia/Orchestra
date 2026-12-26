@@ -1,0 +1,7 @@
+﻿services:
+  Orchestra.Bridge.Fluid.FluidRenderer:
+    class: Orchestra.Bridge.Fluid.FluidRenderer
+    arguments:
+      - '%fluid.default_path%'
+      - '@Orchestra.Contracts.Translation.ITranslator'
+      - '@Orchestra.Contracts.AssetMapper.IAssetMapper'

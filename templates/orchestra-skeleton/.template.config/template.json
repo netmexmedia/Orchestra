@@ -1,5 +1,5 @@
 ﻿{
-  "$schema": "http://schemastore.org",
+  "$schema": "https://schemastore.org",
   "author": "Orchestra",
   "classifications": [ "Web", "Symfony", "Orchestra" ],
   "identity": "Orchestra.WebApp.Template",

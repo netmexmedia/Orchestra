@@ -1,0 +1,52 @@
+﻿services:
+  Orchestra.Component.EventDispatcher.EventDispatcher:
+    class: Orchestra.Component.EventDispatcher.EventDispatcher
+
+  Orchestra.Contracts.EventDispatcher.IEventDispatcher: '@Orchestra.Component.EventDispatcher.EventDispatcher'
+
+  Orchestra.Component.HttpFoundation.Session.SessionStorage:
+    class: Orchestra.Component.HttpFoundation.Session.SessionStorage
+
+  Orchestra.Component.Translation.JsonFileTranslator:
+    class: Orchestra.Component.Translation.JsonFileTranslator
+    arguments:
+      - '%framework.translations_path%'
+      - '%framework.default_locale%'
+
+  Orchestra.Contracts.Translation.ITranslator: '@Orchestra.Component.Translation.JsonFileTranslator'
+
+  Orchestra.Component.AssetMapper.LocalAssetMapper:
+    class: Orchestra.Component.AssetMapper.LocalAssetMapper
+    arguments:
+      - '%framework.assets_path%'
+
+  Orchestra.Contracts.AssetMapper.IAssetMapper: '@Orchestra.Component.AssetMapper.LocalAssetMapper'
+
+  Orchestra.Component.Mercure.InMemoryHub:
+    class: Orchestra.Component.Mercure.InMemoryHub
+
+  Orchestra.Contracts.Mercure.IHub: '@Orchestra.Component.Mercure.InMemoryHub'
+
+  Orchestra.Component.Routing.Matcher.UrlMatcher:
+    class: Orchestra.Component.Routing.Matcher.UrlMatcher
+
+  Orchestra.Contracts.Validator.IValidator:
+    class: Orchestra.Component.Validator.DataAnnotationsValidator
+
+  Orchestra.Contracts.Serializer.ISerializer:
+    class: Orchestra.Component.Serializer.GroupAwareJsonSerializer
+
+  Orchestra.Contracts.Lock.ILockFactory:
+    class: Orchestra.Component.Lock.InMemoryLockFactory
+
+  Orchestra.Contracts.Clock.IClock:
+    class: Orchestra.Component.Clock.SystemClock
+
+  Orchestra.Contracts.ExpressionLanguage.IExpressionLanguage:
+    class: Orchestra.Component.ExpressionLanguage.ExpressionEvaluator
+
+  Orchestra.Component.HttpKernel.HttpKernel:
+    class: Orchestra.Component.HttpKernel.HttpKernel
+
+  Orchestra.Contracts.HttpKernel.IHttpKernel: '@Orchestra.Component.HttpKernel.HttpKernel'
+

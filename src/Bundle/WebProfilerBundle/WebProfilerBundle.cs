@@ -1,21 +1,20 @@
 ﻿using Orchestra.Bundle.FrameworkBundle;
+using Orchestra.Bundle.WebProfilerBundle.DependencyInjection;
+using Orchestra.Component.Config.Definition;
 using Orchestra.Component.DependencyInjection;
-using Orchestra.Component.EventDispatcher;
-using Orchestra.Contracts.EventDispatcher;
 
 namespace Orchestra.Bundle.WebProfilerBundle;
 
-public class WebProfilerBundle : IOrchestraBundle
+public sealed class WebProfilerBundle : IOrchestraBundle
 {
-    public void Build(ContainerBuilder container)
+    public string Alias => WebProfilerParameters.Alias;
+
+    public void Build(ContainerBuilder container, ConfigurationTree config)
     {
-        container.Register<ProfilerStorage>();
+        new WebProfilerExtension().Load(config, container);
     }
 
     public void Boot(IOrchestraContainer container)
     {
-        var dispatcher = (EventDispatcher)container.Get<IEventDispatcher>();
-        var listener = container.Get<WebProfilerListener>();
-        dispatcher.AddSubscriber(listener);
     }
 }

@@ -1,0 +1,10 @@
+﻿services:
+  Orchestra.Component.Security.Core.SecurityContext:
+    class: Orchestra.Component.Security.Core.SecurityContext
+
+  Orchestra.Component.Security.Authentication.SessionAuthenticator:
+    class: Orchestra.Component.Security.Authentication.SessionAuthenticator
+
+  Orchestra.Component.Security.CurrentUserValueResolver:
+    tags:
+      - { name: controller.argument_value_resolver, priority: 70 }

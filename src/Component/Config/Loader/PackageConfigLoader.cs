@@ -1,4 +1,5 @@
 ﻿using Orchestra.Component.Config.Definition;
+using Orchestra.Contracts.Config;
 
 namespace Orchestra.Component.Config.Loader;
 

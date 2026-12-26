@@ -14,13 +14,14 @@
     <Project Path="src/Bridge/Kestrel/Orchestra.Bridge.Kestrel.csproj" />
   </Folder>
   <Folder Name="/src/Bundle/" />
-  <Folder Name="/src/Bundle/DoctrineBundle/">
-    <Project Path="src/Bundle/DoctrineBundle/Orchestra.Bundle.DoctrineBundle.csproj" />
+  <Folder Name="/src/Bundle/EntityFrameworkBundle/">
+    <Project Path="src/Bundle/DoctrineBundle/Orchestra.Bundle.EntityFrameworkBundle.csproj" />
   </Folder>
   <Folder Name="/src/Bundle/FluidBundle/">
     <Project Path="src/Bundle/FluidBundle/Orchestra.Bundle.FluidBundle.csproj" />
   </Folder>
   <Folder Name="/src/Bundle/FrameworkBundle/">
+    <File Path="src/Bundle/FrameworkBundle/README.md" />
     <Project Path="src/Bundle/FrameworkBundle/Orchestra.Bundle.FrameworkBundle.csproj" />
   </Folder>
   <Folder Name="/src/Bundle/MakerBundle/">

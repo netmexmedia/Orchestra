@@ -1,0 +1,4 @@
+﻿services:
+  Orchestra.Bridge.EntityFrameworkCore.EntityValueResolver:
+    tags:
+      - { name: controller.argument_value_resolver, priority: 60 }

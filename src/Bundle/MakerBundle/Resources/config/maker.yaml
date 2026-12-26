@@ -1,0 +1,8 @@
+﻿services:
+  Orchestra.Bundle.MakerBundle.MakerOptions:
+    class: Orchestra.Bundle.MakerBundle.MakerOptions
+    arguments:
+      - '%maker.root_namespace%'
+      - '%maker.src_dir%'
+      - '%maker.templates_dir%'
+      - '%maker.migrations_dir%'

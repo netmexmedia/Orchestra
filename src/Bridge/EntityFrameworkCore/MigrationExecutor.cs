@@ -5,7 +5,7 @@ namespace Orchestra.Bridge.EntityFrameworkCore;
 
 public class MigrationExecutor(OrchestraEntityManager em, IEnumerable<IMigration> migrations)
 {
-    private const string TrackingTable = "doctrine_migration_versions";
+    private const string TrackingTable = "ef_migration_versions";
 
     public IReadOnlyList<IMigration> AllMigrations { get; } = migrations
         .OrderBy(m => m.Version, StringComparer.Ordinal)

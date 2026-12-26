@@ -2,7 +2,7 @@
 
 namespace Orchestra.Bridge.EntityFrameworkCore;
 
-[AsCommand("doctrine:schema:drop", "Drops the database schema (requires --force)")]
+[AsCommand("ef:schema:drop", "Drops the database schema (requires --force)")]
 public class SchemaDropCommand(OrchestraEntityManager em) : Command
 {
     public override async Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)

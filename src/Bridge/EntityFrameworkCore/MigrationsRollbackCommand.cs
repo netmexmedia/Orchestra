@@ -2,7 +2,7 @@
 
 namespace Orchestra.Bridge.EntityFrameworkCore;
 
-[AsCommand("doctrine:migrations:rollback", "Rolls back the most recently executed migration")]
+[AsCommand("ef:migrations:rollback", "Rolls back the most recently executed migration")]
 public class MigrationsRollbackCommand(MigrationExecutor executor) : Command
 {
     public override async Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)
