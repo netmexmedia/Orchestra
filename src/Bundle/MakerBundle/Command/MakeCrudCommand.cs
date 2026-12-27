@@ -8,6 +8,11 @@ namespace Orchestra.Bundle.MakerBundle.Command;
 [AsCommand("make:crud", "Generates a full HTML + JSON CRUD controller and Fluid views for an existing entity")]
 public sealed class MakeCrudCommand(MakerOptions options) : Component.Console.Command
 {
+    public override void Configure()
+    {
+        AddArgument("entity", required: false, description: "Entity class name (e.g. Product)");
+    }
+
     public override async Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)
     {
         var rawName = MakerHelper.Ask(input, 0, "The class name of the entity to create CRUD for (e.g. Product)", "Product");

@@ -1,11 +1,13 @@
 # MessengerBundle Guide
 
-**MessengerBundle** integrates Orchestra's **Messenger**, **Scheduler**, **Mailer**, and **Notifier** components into your application via YAML configuration and DI compiler passes.
+**MessengerBundle** integrates Orchestra's **Messenger** (`Envelope`, `IStamp` metadata, `IMiddleware` pipelines, `MultiplierRetryStrategy`, and dead-letter `IFailedMessageTransport`), **Scheduler**, **Mailer**, and **Notifier** components into your application via YAML configuration and DI compiler passes.
 
 ## Table of Contents
 
 - [Configuration](#configuration)
 - [Synchronous & Asynchronous Messaging](#synchronous--asynchronous-messaging)
+- [Envelopes, Stamps & Middleware](#envelopes-stamps--middleware)
+- [Retries & Failed Message Transport](#retries--failed-message-transport)
 - [Recurring Scheduled Tasks](#recurring-scheduled-tasks)
 - [Sending Emails with IMailer](#sending-emails-with-imailer)
 - [Multi-Channel Notifications with INotifier](#multi-channel-notifications-with-inotifier)
@@ -19,15 +21,20 @@ Enable the bundle in `config/bundles.yaml`:
 
 ```yaml
 bundles:
-  - Orchestra.Bundle.MessengerBundle.MessengerBundle
+  Orchestra.Bundle.MessengerBundle.MessengerBundle: [all]
 ```
 
-Configure DSN parameters in **config/packages/messenger.yaml** (or via environment variables):
+Configure DSN parameters and retry policies in `config/packages/messenger.yaml` (validated automatically against `MessengerConfiguration`, or via environment variables):
 
 ```yaml
 messenger:
   mailer_dsn: '%env(MAILER_DSN)%'           # Defaults to "log://default"
   chat_webhook_dsn: '%env(CHAT_WEBHOOK_DSN)%'
+  retry:
+    max_retries: 3
+    delay_ms: 1000
+    multiplier: 2.0
+    max_delay_ms: 60000
 ```
 
 ## Synchronous & Asynchronous Messaging
@@ -56,8 +63,8 @@ public sealed class OrderPlacedHandler(IMailer mailer)
     {
         await mailer.SendAsync(
             to: message.CustomerEmail,
-            subject: "Order #{message.OrderId} confirmed",
-            body: "Thank you! Total charged: {message.Total:C}",
+            subject: \$"Order #{message.OrderId} confirmed",
+            body: \$"Thank you! Total charged: {message.Total:C}",
             cancellationToken: cancellationToken);
     }
 }
@@ -109,6 +116,50 @@ dotnet run -- messenger:consume
 
 # Consume at most 50 messages and exit
 dotnet run -- messenger:consume 50
+```
+
+## Envelopes, Stamps & Middleware
+Attach metadata or delay delivery using `DispatchEnvelopeAsync(...)` and built-in IStamp records (`DelayStamp`, `TransportMessageIdStamp`, `HandledStamp`, `SentStamp`, `ReceivedStamp`):
+```csharp
+var envelope = await bus.DispatchEnvelopeAsync(
+    new OrderPlaced(orderId, email, total),
+    [DelayStamp.FromSeconds(30), new TransportMessageIdStamp(orderId.ToString())],
+    ct);
+```
+Implement `IMiddleware` to wrap message dispatches with logging, auditing, or custom stamps. Any service implementing `IMiddleware` is autoconfigured (or tagged with `messenger.middleware`):
+```csharp
+using Orchestra.Contracts.Messenger;
+
+namespace App.Messenger;
+
+public sealed class AuditMiddleware : IMiddleware
+{
+    public async Task<Envelope> HandleAsync(Envelope envelope, MiddlewareNext next, CancellationToken cancellationToken = default)
+    {
+        var result = await next(envelope, cancellationToken);
+        return result;
+    }
+}
+```
+
+## Retries & Failed Message Transport
+When an async handler throws an exception, `MessageBus` consults `IRetryStrategy` (`MultiplierRetryStrategy`), attaches `RedeliveryStamp`, `DelayStamp`, and `ErrorDetailsStamp`, and re-queues the envelope. Once `max_retries` is exhausted, the envelope is sent to `IFailedMessageTransport` (`InMemoryFailedMessageTransport`).
+
+Manage failed messages from the CLI:
+```bash
+# List all failed messages
+dotnet run -- messenger:failed:show
+
+# Inspect a specific failed message and its stamps
+dotnet run -- messenger:failed:show <id>
+
+# Retry one or all failed messages
+dotnet run -- messenger:failed:retry <id>
+dotnet run -- messenger:failed:retry --all
+
+# Remove one or all failed messages
+dotnet run -- messenger:failed:remove <id>
+dotnet run -- messenger:failed:remove --all
 ```
 
 ## Recurring Scheduled Tasks

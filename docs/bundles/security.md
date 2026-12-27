@@ -1,11 +1,14 @@
 ﻿# SecurityBundle Guide
 
-**SecurityBundle** provides stateless and session-based authentication, role hierarchies, URL pattern access control, controller security helpers, and the `is_granted()` expression function.
+**SecurityBundle** provides stateless and session-based authentication, password hashing, voters, access decision management, CSRF protection, role hierarchies, URL pattern access control, controller security helpers, and the `is_granted()` expression function.
 
 ## Table of Contents
 
 - [Configuration](#configuration)
+- [Password Hashing & User Providers](#password-hashing--user-providers)
 - [Implementing a Custom Authenticator](#implementing-a-custom-authenticator)
+- [Custom Voters & `[IsGranted]`](#custom-voters--isgranted)
+- [CSRF Protection](#csrf-protection)
 - [Securing Controllers & Routes](#securing-controllers--routes)
 - [Expression Language (`is_granted`)](#expression-language-is_granted)
 
@@ -21,12 +24,16 @@ bundles:
   Orchestra.Bundle.SecurityBundle.SecurityBundle: [all]
 ```
 
-Define role inheritance, firewalls, and URL rules in `config/packages/security.yaml`:
+Define role inheritance, access decision strategy, firewalls, and URL rules in `config/packages/security.yaml` (validated automatically against `SecurityConfiguration`):
 ```yaml
 security:
   role_hierarchy:
     ROLE_SUPER_ADMIN: [ROLE_ADMIN]
     ROLE_ADMIN: [ROLE_USER]
+
+  access_decision_manager:
+    strategy: affirmative # affirmative | consensus | unanimous
+    allow_if_all_abstain: false
 
   firewalls:
     main:
@@ -39,11 +46,14 @@ security:
     - { path: ^/profile, roles: ROLE_USER }
 ```
 
+## Password Hashing & User Providers
+`SecurityBundle` registers `IPasswordHasher` (`Pbkdf2PasswordHasher`) and `IPasswordHasherFactory` (`PasswordHasherFactory`) automatically. Pair them with `IUserProvider` (such as `InMemoryUserProvider` or an Entity Framework user provider) and `JsonLoginAuthenticator`, `FormLoginAuthenticator`, or `AccessTokenAuthenticator` (`IAccessTokenHandler`).
+
 ## Implementing a Custom Authenticator
 Implement `IAuthenticator` to authenticate incoming requests from headers, API tokens, or credentials:
 ```csharp
 using Orchestra.Component.HttpFoundation;
-using Orchestra.Component.Security;
+using Orchestra.Component.Security.Authentication;
 using Orchestra.Contracts.Security;
 
 namespace App.Security;
@@ -62,7 +72,7 @@ public sealed class ApiTokenAuthenticator : IAuthenticator
 }
 ```
 
-Register your authenticator in `config/services.yaml`:
+Any service implementing `IAuthenticator` is autoconfigured with `security.authenticator` (or register it explicitly in `config/services.yaml`):
 ```yaml
 services:
   App.Security.ApiTokenAuthenticator:
@@ -70,6 +80,28 @@ services:
     tags:
       - security.authenticator
 ```
+
+## Custom Voters & [IsGranted]
+Extend `Voter<TSubject>` (or implement `IVoter`) to encapsulate domain-specific authorization rules. `SecurityBundle` autoconfigures every `IVoter` into `AccessDecisionManager`:
+```csharp
+using Orchestra.Component.Security.Authorization;
+using Orchestra.Contracts.Security;
+
+namespace App.Security;
+
+public sealed class PostOwnerVoter : Voter<Post>
+{
+    protected override bool Supports(string attribute, object? subject)
+        => attribute == "POST_EDIT" && subject is Post;
+
+    protected override bool VoteOnAttribute(string attribute, Post subject, IUser? user)
+        => user is not null && subject.AuthorId == user.UserIdentifier;
+}
+```
+Protect controller actions with `[IsGranted("POST_EDIT", SubjectParameterName = "post")]` or expression attributes like `[IsGranted("user != null and subject.AuthorId == user.UserIdentifier", SubjectParameterName = "post")]`.
+
+## CSRF Protection
+Inject `ICsrfTokenManager` (`SessionCsrfTokenManager`) to generate tokens (`GetToken("delete_item")`) and decorate state-changing controller actions with `[ValidateCsrfToken("delete_item")]` to validate _token form fields or `X-CSRF-Token` headers automatically.
 
 ## Securing Controllers & Routes
 Inside any `AbstractController`, use `GetUser()`, `IsGranted()`, `DenyAccessUnlessGranted()`, `LoginUser()`, and `Logout()`:

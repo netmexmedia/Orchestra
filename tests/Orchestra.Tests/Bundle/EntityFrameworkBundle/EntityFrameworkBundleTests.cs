@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Orchestra.Bridge.EntityFrameworkCore;
+using Orchestra.Bridge.EntityFrameworkCore.Attribute;
 using Orchestra.Bundle.FrameworkBundle;
 
 namespace Orchestra.Tests.Bundle.EntityFrameworkBundle;

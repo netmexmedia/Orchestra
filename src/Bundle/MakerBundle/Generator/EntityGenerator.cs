@@ -7,14 +7,16 @@ public sealed class EntityGenerator(MakerOptions options)
     public async Task<GeneratorResult> GenerateAsync(
         string rawName,
         IReadOnlyList<PropertyDefinition> properties,
+        bool generateRepository = false,
         CancellationToken cancellationToken = default)
     {
         var className = MakerHelper.ToPascalCase(rawName);
         var tableName = MakerHelper.Pluralize(MakerHelper.ToSnakeCase(className));
+        var repoClassName = $"{className}Repository";
 
-        var dir = Path.Combine(options.SrcDirectory, "Entity");
-        Directory.CreateDirectory(dir);
-        var filePath = Path.Combine(dir, $"{className}.cs");
+        var entityDir = Path.Combine(options.SrcDirectory, "Entity");
+        Directory.CreateDirectory(entityDir);
+        var entityPath = Path.Combine(entityDir, $"{className}.cs");
 
         var props = properties.Count > 0
             ? properties
@@ -23,10 +25,14 @@ public sealed class EntityGenerator(MakerOptions options)
         var sb = new StringBuilder();
         sb.AppendLine("using System.ComponentModel.DataAnnotations;");
         sb.AppendLine("using Orchestra.Bridge.EntityFrameworkCore;");
+        if (generateRepository)
+            sb.AppendLine($"using {options.RootNamespace}.Repository;");
         sb.AppendLine();
         sb.AppendLine($"namespace {options.RootNamespace}.Entity;");
         sb.AppendLine();
-        sb.AppendLine($"[Entity(\"{tableName}\")]");
+        sb.AppendLine(generateRepository
+            ? $"[Entity(\"{tableName}\", repositoryClass: typeof({repoClassName}))]"
+            : $"[Entity(\"{tableName}\")]");
         sb.AppendLine($"public class {className}");
         sb.AppendLine("{");
         sb.AppendLine("    [Id]");
@@ -45,7 +51,35 @@ public sealed class EntityGenerator(MakerOptions options)
 
         sb.AppendLine("}");
 
-        await File.WriteAllTextAsync(filePath, sb.ToString(), cancellationToken);
-        return GeneratorResult.Ok($"created: {Path.GetRelativePath(Directory.GetCurrentDirectory(), filePath)}", filePath);
+        await File.WriteAllTextAsync(entityPath, sb.ToString(), cancellationToken);
+
+        if (!generateRepository)
+        {
+            return GeneratorResult.Ok($"created: {Path.GetRelativePath(Directory.GetCurrentDirectory(), entityPath)}", entityPath);
+        }
+
+        var repoDir = Path.Combine(options.SrcDirectory, "Repository");
+        Directory.CreateDirectory(repoDir);
+        var repoPath = Path.Combine(repoDir, $"{repoClassName}.cs");
+
+        if (!File.Exists(repoPath))
+        {
+            var repoCode = $$"""
+                             using Orchestra.Bridge.EntityFrameworkCore;
+                             using {{options.RootNamespace}}.Entity;
+
+                             namespace {{options.RootNamespace}}.Repository;
+
+                             public sealed class {{repoClassName}}(OrchestraEntityManager em) : EntityRepository<{{className}}>(em)
+                             {
+                             }
+                             """;
+            await File.WriteAllTextAsync(repoPath, repoCode, cancellationToken);
+        }
+
+        return GeneratorResult.Ok(
+            $"created: {Path.GetRelativePath(Directory.GetCurrentDirectory(), entityPath)} & {Path.GetRelativePath(Directory.GetCurrentDirectory(), repoPath)}",
+            entityPath,
+            repoPath);
     }
 }

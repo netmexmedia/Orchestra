@@ -29,9 +29,4 @@
     <ProjectReference Include="..\..\src\Contracts\Broadcast\Orchestra.Contracts.Broadcast.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="Bridge\EntityFrameworkCore\" />
-    <Folder Include="Bridge\Fluid\" />
-  </ItemGroup>
-
 </Project>

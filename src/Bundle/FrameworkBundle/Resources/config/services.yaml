@@ -50,3 +50,5 @@
 
   Orchestra.Contracts.HttpKernel.IHttpKernel: '@Orchestra.Component.HttpKernel.HttpKernel'
 
+  Orchestra.Component.HttpKernel.RequestStack:
+    class: Orchestra.Component.HttpKernel.RequestStack

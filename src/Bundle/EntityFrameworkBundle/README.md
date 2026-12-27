@@ -1,13 +1,15 @@
 ﻿# EntityFrameworkBundle
-Symfony-inspired database integration bundle for **Orchestra**, wrapping **Entity Framework Core** (`OrchestraEntityManager`) with EntityFramework-style attributes (`[Entity]`, `[Id]`, `[Column]`), `[MapEntity]` route argument resolution, migrations, data fixtures, and CLI commands.
+Symfony-inspired database integration bundle for **Orchestra**, wrapping **Entity Framework Core** (`OrchestraEntityManager`) with Doctrine-style attributes (`[Entity]`, `[Id]`, `[Column]`, `[ManyToOne]`, `[OneToMany]`, `[OneToOne]`, `[ManyToMany]`, `[JoinColumn]`), repositories (`EntityRepository<T>`), `[MapEntity]` route argument resolution, SQL query profiling, migrations, data fixtures, and CLI commands.
 
 ## Directory Structure
 ```text
 EntityFrameworkBundle/
 ├── DependencyInjection/
 │   ├── Compiler/
-│   │   └── RegisterEntityFrameworkToolsPass.cs
+│   │   ├── RegisterEntityFrameworkToolsPass.cs
+│   │   └── RegisterRepositoriesPass.cs
 │   ├── ApplicationAssemblyResolver.cs
+│   ├── EntityFrameworkConfiguration.cs
 │   ├── EntityFrameworkExtension.cs
 │   └── EntityFrameworkParameters.cs
 ├── Resources/
@@ -17,21 +19,25 @@ EntityFrameworkBundle/
 ```
 
 ## Configuration
-Configure the database connection in `config/packages/entity_framewor.yaml` (or via `DATABASE_URL`):
+Configure the database connection in `config/packages/entity_framework.yaml` (validated automatically against `EntityFrameworkConfiguration`, or via `DATABASE_URL`):
 ```yaml
-ef:
+entity_framework:
   dbal:
     url: '%env(DATABASE_URL)%'   # Defaults to "sqlite:///var/data.db"
 ```
 
 ## Registered Services
-| Service / Contract         | Implementation             | Description                                                                                                            |
-|----------------------------|----------------------------|------------------------------------------------------------------------------------------------------------------------|
-| **OrchestraEntityManager** | **OrchestraEntityManager** | EntityFramework-style EF Core `DbContext` with `Persist()`, `Remove()`, `FlushAsync()`, and `GetRepository<T>()`       |
-| **DbContext**              | **OrchestraEntityManager** | Alias pointing to OrchestraEntityManager                                                                               |
-| **EntityValueResolver**    | **EntityValueResolver**    | Resolves route parameters (by primary key or `[MapEntity]`) into entity instances                                      |
-| **MigrationExecutor**      | **MigrationExecutor**      | Tracks and runs IMigration / AbstractMigration versions in `ef_migration_versions`                                     |
-| **FixtureLoader**          | **FixtureLoader**          | Autowires via DI, orders (by `Order` & `GetDependencies()`), and loads **IFixture** / **AbstractFixture** seed classes |
+| Service / Contract              | Implementation                  | Description                                                                                                            |
+|---------------------------------|---------------------------------|------------------------------------------------------------------------------------------------------------------------|
+| `OrchestraEntityManager`        | `OrchestraEntityManager`        | EntityFramework-style EF Core `DbContext` with `Persist()`, `Remove()`, `FlushAsync()`, and `GetRepository<T>()`       |
+| `DbContext`                     | `OrchestraEntityManager`        | Alias pointing to `OrchestraEntityManager`                                                                             |
+| `IEntityRepository<TEntity>`    | `EntityRepository<TEntity>`     | Auto-registered generic or custom repository (`[Entity(repositoryClass: typeof(...))]`) via `RegisterRepositoriesPass` |
+| `IDbQueryLogger`                | `InMemoryDbQueryLogger`         | AsyncLocal per-request SQL query log populated by `OrchestraDbCommandInterceptor`                                      |
+| `OrchestraDbCommandInterceptor` | `OrchestraDbCommandInterceptor` | EF Core `DbCommandInterceptor` recording executed SQL, parameters, timings, and errors                                 |
+|                                 |                                 |                                                                                                                        |
+| `EntityValueResolver`           | `EntityValueResolver`           | Resolves route parameters (by primary key or `[MapEntity]`) into entity instances                                      |
+| `MigrationExecutor`             | `MigrationExecutor`             | Tracks and runs `IMigration` / `AbstractMigration` versions in `ef_migration_versions`                                 |
+| `FixtureLoader`                 | `FixtureLoader`                 | Autowires via DI, orders (by `Order` & `GetDependencies()`), and loads `IFixture` / `AbstractFixture` seed classes     |
 
 ## Service Tags
 * `controller.argument_value_resolver` : Registers `EntityValueResolver` (priority `60`) to inject mapped entities directly into controller actions.

@@ -1,5 +1,6 @@
 ﻿using System.Reflection;
 using Microsoft.EntityFrameworkCore;
+using Orchestra.Bridge.EntityFrameworkCore.Attribute;
 using Orchestra.Component.DependencyInjection;
 using Orchestra.Component.HttpFoundation;
 using Orchestra.Component.HttpKernel.Controller.ArgumentResolver;

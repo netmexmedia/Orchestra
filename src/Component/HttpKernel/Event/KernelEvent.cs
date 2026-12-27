@@ -1,8 +1,11 @@
 ﻿using Orchestra.Component.HttpFoundation;
+using Orchestra.Contracts.HttpKernel;
 
 namespace Orchestra.Component.HttpKernel.Event;
 
-public abstract class KernelEvent(Request request) : EventDispatcher.Event
+public abstract class KernelEvent(Request request, HttpRequestType requestType = HttpRequestType.MainRequest) : EventDispatcher.Event
 {
     public Request Request { get; } = request;
+    public HttpRequestType RequestType { get; } = requestType;
+    public bool IsMainRequest => RequestType == HttpRequestType.MainRequest;
 }

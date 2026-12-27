@@ -46,6 +46,7 @@ public static class KestrelHttpFoundationBridge
         {
             Method = httpContext.Request.Method.ToUpperInvariant(),
             PathInfo = httpContext.Request.Path.Value ?? "/",
+            ClientIp = httpContext.Connection.RemoteIpAddress?.ToString(),
             Content = bodyContent,
             Query = new ParameterBag(queryDict),
             Post = new ParameterBag(postDict),
@@ -63,14 +64,38 @@ public static class KestrelHttpFoundationBridge
         {
             if (value is null) continue;
 
-            if (key.Equals("Set-Cookie", StringComparison.OrdinalIgnoreCase))
-                httpContext.Response.Headers.Append(key, value.ToString());
-            else
-                httpContext.Response.Headers[key] = value.ToString();
+            if (key.Equals(HttpHeaders.SetCookie, StringComparison.OrdinalIgnoreCase))
+            {
+                if (response.Cookies.Count == 0)
+                    httpContext.Response.Headers.Append(key, value.ToString());
+                continue;
+            }
+
+            httpContext.Response.Headers[key] = value.ToString();
+        }
+
+        foreach (var cookie in response.Cookies)
+        {
+            httpContext.Response.Headers.Append(HttpHeaders.SetCookie, cookie.ToHeaderValue());
         }
 
         // HTTP 204, 205, and 304 responses must never write a response body in Kestrel
-        if (response.StatusCode is not (204 or 205 or 304) && !string.IsNullOrEmpty(response.Content))
+        if (response.StatusCode is 204 or 205 or 304)
+            return;
+
+        if (response is BinaryFileResponse fileResponse)
+        {
+            await fileResponse.WriteToAsync(httpContext.Response.Body, cancellationToken);
+            return;
+        }
+
+        if (response is StreamedResponse streamedResponse)
+        {
+            await streamedResponse.SendContentAsync(httpContext.Response.Body, cancellationToken);
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(response.Content))
         {
             await httpContext.Response.WriteAsync(response.Content, cancellationToken);
         }

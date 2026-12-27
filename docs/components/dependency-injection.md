@@ -1,6 +1,6 @@
 ﻿# Orchestra.Component.DependencyInjection
 
-A lightweight, Symfony-inspired dependency injection container with constructor autowiring, service tagging, decoration, parameters, and compiler passes.
+A lightweight, Symfony-inspired dependency injection container with constructor autowiring, tagged iterators, lazy service locators, prioritized service decoration, parameters, and compiler passes.
 
 ## Dependencies
 - `Orchestra.Contracts.Service`
@@ -22,12 +22,15 @@ var mailer = builder.Get<IMailer>();
 ```
 
 ## Key Features & Extension Points
-* Lifetimes: `ServiceLifetime.Singleton` (default) and `ServiceLifetime.Transient`
+* Lifetimes: `ServiceLifetime.Singleton` (default) and `ServiceLifetime.Transient`.
 * Autowiring: Resolves constructor dependencies automatically; supports `[Autowire(param: "...")]` and `[Autowire(env: "...")]`.
+* Tagged Iterators: Inject sorted collections (`IEnumerable<T>`, `IReadOnlyList<T>`, `T[]`) or keyed dictionaries (`IReadOnlyDictionary<string, T>`) via `[TaggedIterator("tag.name", indexAttribute: "key", defaultIndexMethod: "...", defaultPriorityMethod: "...", exclude: [...])]`.
+* Lazy Service Locators: Inject `IServiceLocator<T>` via `[AutowireLocator("tag.name")]` or `[AutowireLocator(typeof(TService))]` to instantiate keyed services lazily on .`Get(id)`.
 * Environment Placeholders: Parameter strings formatted as `%env(VAR_NAME)%` resolve from environment variables at runtime.
-* Decoration & Aliasing: Use `Decorate<TService>(...)` to wrap services and `SetAlias(aliasType, targetType)` to map interfaces.
+* Prioritized Decoration & Aliasing: Use `Decorate<TService>(decorator, priority: 0)` to wrap services in descending priority order (highest priority wraps outermost) and `SetAlias(aliasType, targetType)` to map interfaces.
+* Interface Autoconfiguration: Use `RegisterForAutoconfiguration<TInterface>().AddTag(...)` to automatically tag or configure all implementations of an interface.
 * Compiler Passes: Implement `ICompilerPass` and register via `AddCompilerPass(...)` to inspect or modify `ServiceDefinition` entries during `Compile()`.
-* Autoconfiguration Tags: `ScanAssembly(...)` automatically applies `ServiceTagNames` (`Controller`, `EventListener`, `ConsoleCommand`, `MessageHandler`, `PeriodicTask`).
+* Attribute Autoconfiguration: `ScanAssembly(...)` automatically applies `ServiceTagNames` (`Controller`, `EventListener`, `ConsoleCommand`, `MessageHandler`, `PeriodicTask`).
 
 ## Exceptions (`IDependencyInjectionException`)
 

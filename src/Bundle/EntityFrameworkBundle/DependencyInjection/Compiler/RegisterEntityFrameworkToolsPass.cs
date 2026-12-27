@@ -1,5 +1,7 @@
 ﻿using System.Reflection;
 using Orchestra.Bridge.EntityFrameworkCore;
+using Orchestra.Bridge.EntityFrameworkCore.Fixture;
+using Orchestra.Bridge.EntityFrameworkCore.Migration;
 using Orchestra.Component.DependencyInjection;
 using Orchestra.Component.DependencyInjection.Compiler;
 

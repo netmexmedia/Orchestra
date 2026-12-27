@@ -11,7 +11,13 @@ public class DebugRouterCommand(RouteCollection routes) : Component.Console.Comm
 {
     public override Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)
     {
-        var allRoutes = routes.All().ToList();
+        var filter = input.GetArgument(0);
+        var allRoutes = routes.All()
+            .Where(r => string.IsNullOrWhiteSpace(filter) ||
+                        r.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) ||
+                        r.Path.Contains(filter, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
         if (allRoutes.Count == 0)
         {
             output.WriteLine("No routes registered.");
@@ -32,5 +38,10 @@ public class DebugRouterCommand(RouteCollection routes) : Component.Console.Comm
         }
 
         return Task.FromResult(Success);
+    }
+    
+    public override void Configure()
+    {
+        AddArgument("filter", required: false, description: "Filter routes by name or path");
     }
 }

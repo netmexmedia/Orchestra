@@ -1,11 +1,13 @@
-﻿# FluidBundle Guide
-**FluidBundle** integrates the **Fluid** Liquid templating engine into Orchestra, enabling server-side HTML rendering via `AbstractController.RenderAsync(...)` or `[Template]` controller attributes with built-in translation and asset helpers.
+﻿Here is the updated FluidBundle Guide including the new app global context and path, csrf_token, and is_granted helpers:
+markdown
+# FluidBundle Guide
+**FluidBundle** integrates the **Fluid** Liquid templating engine into Orchestra, enabling server-side HTML rendering via `AbstractController.RenderAsync(...)` or `[Template]` controller attributes with built-in translation, asset, routing, CSRF, security, and `app` global helpers.
 ## Table of Contents
 - [Configuration](#configuration)
 - [Rendering Templates from a Controller](#rendering-templates-from-a-controller)
-- [Using the [Template] Attribute](#using-the-template-attribute)
-- [Overriding FluidRenderer](#overriding-fluidrenderer)
-
+- [Using the `[Template]` Attribute](#using-the-template-attribute)
+- [Built-in Template Filters & `app` Globals](#built-in-template-filters--app-globals)
+- [Overriding `FluidRenderer`](#overriding-fluidrenderer)
 ---
 
 ## Configuration
@@ -15,7 +17,7 @@ bundles:
   Orchestra.Bundle.FrameworkBundle.FrameworkBundle: [all]
   Orchestra.Bundle.FluidBundle.FluidBundle: [all]
 ```
-Configure the templates root directory in `config/packages/fluid.yaml`:
+Configure the templates root directory in `config/packages/fluid.yaml` (validated automatically against `FluidConfiguration`):
 ```yaml
 fluid:
   default_path: templates
@@ -61,6 +63,16 @@ public sealed class ProfileController : AbstractController
     public object Show() => new { Username = "alice" };
 }
 ```
+
+## Built-in Template Filters & `app` Globals
+`FluidRenderer` exposes Symfony-inspired helpers inside every `.liquid` template:
+
+* trans: `{{ 'welcome.title' | trans }}` (uses ITranslator)
+* asset: `{{ 'styles/app.css' | asset }}` (uses IAssetMapper)
+* path: `{{ 'article_show' | path: id: 7 }}` (generates route URLs via UrlGenerator)
+* csrf_token: `{{ 'delete_item' | csrf_token }}` (generates session CSRF tokens via ICsrfTokenManager)
+* is_granted: `{% assign is_admin = 'ROLE_ADMIN' | is_granted %}``{% if is_admin %}...{% endif %}` (evaluates `SecurityContext.IsGranted`)
+* `app` global: Access `app.user`, `app.request`, `app.flashes`, and `app.environment` directly in templates.
 
 ## Overriding `FluidRenderer`
 Replace or decorate `FluidRenderer` in `config/services.yaml` to customize template options or filters:

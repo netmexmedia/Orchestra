@@ -1,7 +1,9 @@
 ﻿using System.Reflection;
+using Orchestra.Component.Config.Definition;
 using Orchestra.Component.Config.Loader;
 using Orchestra.Component.Console;
 using Orchestra.Component.DependencyInjection;
+using Orchestra.Contracts.Config;
 using Orchestra.Contracts.HttpKernel;
 
 namespace Orchestra.Bundle.FrameworkBundle;
@@ -43,13 +45,20 @@ public class OrchestraKernel
             : [new FrameworkBundle(), .. _bundles];
 
         var packageConfig = new PackageConfigLoader(parser).Load(_configPath, _environment);
+        var processor = new ConfigurationProcessor();
+
         foreach (var bundle in activeBundles)
         {
             var assembly = bundle.GetBundleAssembly();
             if (assembly is not null)
                 Container.ScanAssembly(assembly, t => !typeof(IOrchestraBundle).IsAssignableFrom(t));
 
-            bundle.Build(Container, packageConfig.GetSection(bundle.Alias));
+            var rawSection = packageConfig.GetSection(bundle.Alias);
+            var bundleConfig = bundle is IConfiguration configurable
+                ? processor.ProcessConfiguration(configurable, [new Dictionary<string, object?>(rawSection.Root, StringComparer.OrdinalIgnoreCase)])
+                : rawSection;
+
+            bundle.Build(Container, bundleConfig);
         }
 
         new YamlServiceLoader(parser, typeResolver).Load(_configPath, Container, _environment);

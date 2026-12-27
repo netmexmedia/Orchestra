@@ -1,16 +1,30 @@
 ﻿using System.Threading.Channels;
 using Orchestra.Component.Messenger.Exception;
 using Orchestra.Component.Messenger.Handler;
+using Orchestra.Component.Messenger.Transport;
 using Orchestra.Contracts.Messenger;
+using Orchestra.Contracts.Messenger.Stamp;
+using MiddlewareNext = Orchestra.Contracts.Messenger.MiddlewareNext;
 
 namespace Orchestra.Component.Messenger;
 
-public class MessageBus : IMessageBus
+public class MessageBus(
+    IEnumerable<IMiddleware>? middlewares = null,
+    IRetryStrategy? retryStrategy = null,
+    IFailedMessageTransport? failedTransport = null) : IMessageBus
 {
     private readonly Dictionary<Type, List<RegisteredHandler>> _handlers = new();
-    private readonly Channel<object> _asyncQueue = Channel.CreateUnbounded<object>();
+    private readonly List<IMiddleware> _middlewares = middlewares?.ToList() ?? [];
+    private readonly Channel<Envelope> _asyncQueue = Channel.CreateUnbounded<Envelope>();
 
     public int PendingCount => _asyncQueue.Reader.Count;
+    public IFailedMessageTransport? FailedTransport => failedTransport;
+
+    public void AddMiddleware(IMiddleware middleware)
+    {
+        ArgumentNullException.ThrowIfNull(middleware);
+        _middlewares.Add(middleware);
+    }
 
     public void AddHandler(RegisteredHandler handler)
     {
@@ -29,33 +43,55 @@ public class MessageBus : IMessageBus
     public async Task DispatchAsync<TMessage>(TMessage message, CancellationToken cancellationToken = default)
         where TMessage : class
     {
+        await DispatchEnvelopeAsync(message, stamps: null, cancellationToken);
+    }
+
+    public async Task<Envelope> DispatchEnvelopeAsync(
+        object message,
+        IEnumerable<IStamp>? stamps = null,
+        CancellationToken cancellationToken = default)
+    {
         ArgumentNullException.ThrowIfNull(message);
 
-        var messageType = message.GetType();
+        var envelope = new Envelope(message, stamps);
+        var messageType = envelope.Message.GetType();
+
         if (!_handlers.TryGetValue(messageType, out var handlers) || handlers.Count == 0)
         {
             throw new NoHandlerForMessageException(messageType);
         }
 
-        var hasAsync = false;
-
-        foreach (var handler in handlers)
+        MiddlewareNext terminal = async (env, ct) =>
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            var current = env;
+            var hasAsync = false;
 
-            if (handler.IsAsync)
+            foreach (var handler in handlers)
             {
-                hasAsync = true;
-                continue;
+                ct.ThrowIfCancellationRequested();
+
+                if (handler.IsAsync)
+                {
+                    hasAsync = true;
+                    continue;
+                }
+
+                await handler.Callback(current.Message, ct);
+                current = current.With(new HandledStamp(null, handler.MessageType.Name));
             }
 
-            await handler.Callback(message, cancellationToken);
-        }
+            if (hasAsync)
+            {
+                var queuedEnvelope = current.With(new SentStamp("async"));
+                await _asyncQueue.Writer.WriteAsync(queuedEnvelope, ct);
+                current = queuedEnvelope;
+            }
 
-        if (hasAsync)
-        {
-            await _asyncQueue.Writer.WriteAsync(message, cancellationToken);
-        }
+            return current;
+        };
+
+        var pipeline = BuildMiddlewarePipeline(terminal);
+        return await pipeline(envelope, cancellationToken);
     }
 
     public async Task<int> ConsumeAsync(int? maxMessages = null, CancellationToken cancellationToken = default)
@@ -64,9 +100,9 @@ public class MessageBus : IMessageBus
 
         while (await _asyncQueue.Reader.WaitToReadAsync(cancellationToken))
         {
-            while (_asyncQueue.Reader.TryRead(out var message))
+            while (_asyncQueue.Reader.TryRead(out var envelope))
             {
-                await ProcessAsyncHandlersAsync(message, cancellationToken);
+                await ProcessQueuedEnvelopeAsync(envelope, cancellationToken);
 
                 processed++;
                 if (maxMessages.HasValue && processed >= maxMessages.Value)
@@ -81,24 +117,98 @@ public class MessageBus : IMessageBus
     {
         var processed = 0;
 
-        while (_asyncQueue.Reader.TryRead(out var message))
+        while (_asyncQueue.Reader.TryRead(out var envelope))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await ProcessAsyncHandlersAsync(message, cancellationToken);
+            await ProcessQueuedEnvelopeAsync(envelope, cancellationToken);
             processed++;
         }
 
         return processed;
     }
 
-    private async Task ProcessAsyncHandlersAsync(object message, CancellationToken cancellationToken)
+    public async Task<bool> RetryFailedAsync(string id, CancellationToken cancellationToken = default)
     {
-        if (_handlers.TryGetValue(message.GetType(), out var handlers))
+        if (failedTransport is null)
+            return false;
+
+        var entry = await failedTransport.FindAsync(id, cancellationToken);
+        if (entry is null)
+            return false;
+
+        var cleanEnvelope = entry.Envelope
+            .WithoutAll<ErrorDetailsStamp>()
+            .WithoutAll<RedeliveryStamp>()
+            .WithoutAll<DelayStamp>();
+
+        await DispatchEnvelopeAsync(cleanEnvelope, cancellationToken: cancellationToken);
+        await failedTransport.RemoveAsync(id, cancellationToken);
+        return true;
+    }
+
+    private MiddlewareNext BuildMiddlewarePipeline(MiddlewareNext terminal)
+    {
+        var next = terminal;
+        for (var i = _middlewares.Count - 1; i >= 0; i--)
         {
-            foreach (var handler in handlers.Where(h => h.IsAsync))
+            var currentMiddleware = _middlewares[i];
+            var capturedNext = next;
+            next = (env, ct) => currentMiddleware.HandleAsync(env, capturedNext, ct);
+        }
+        return next;
+    }
+
+    private async Task ProcessQueuedEnvelopeAsync(Envelope envelope, CancellationToken cancellationToken)
+    {
+        var delayStamp = envelope.Last<DelayStamp>();
+        if (delayStamp is not null && delayStamp.Delay > TimeSpan.Zero)
+        {
+            await Task.Delay(delayStamp.Delay, cancellationToken);
+        }
+
+        var receivedEnvelope = envelope.WithoutAll<DelayStamp>().With(new ReceivedStamp("async"));
+
+        try
+        {
+            if (_handlers.TryGetValue(receivedEnvelope.Message.GetType(), out var handlers))
             {
-                await handler.Callback(message, cancellationToken);
+                foreach (var handler in handlers.Where(h => h.IsAsync))
+                {
+                    await handler.Callback(receivedEnvelope.Message, cancellationToken);
+                }
             }
+        }
+        catch (System.Exception ex) when (ex is not OperationCanceledException)
+        {
+            var actualEx = ex is System.Reflection.TargetInvocationException tie && tie.InnerException is not null
+                ? tie.InnerException
+                : ex;
+
+            var errorStamp = ErrorDetailsStamp.FromException(actualEx);
+
+            if (retryStrategy is not null && retryStrategy.IsRetryable(receivedEnvelope, actualEx))
+            {
+                var currentRetries = receivedEnvelope.Last<RedeliveryStamp>()?.RetryCount ?? 0;
+                var waitTime = retryStrategy.GetWaitingTime(receivedEnvelope, actualEx);
+
+                var retryEnvelope = receivedEnvelope
+                    .WithoutAll<RedeliveryStamp>()
+                    .With(
+                        new RedeliveryStamp(currentRetries + 1, DateTimeOffset.UtcNow),
+                        new DelayStamp(waitTime),
+                        errorStamp);
+
+                await _asyncQueue.Writer.WriteAsync(retryEnvelope, cancellationToken);
+                return;
+            }
+
+            if (failedTransport is not null)
+            {
+                await failedTransport.SendAsync(receivedEnvelope.With(errorStamp), actualEx, cancellationToken);
+                return;
+            }
+
+            throw;
         }
     }
 }

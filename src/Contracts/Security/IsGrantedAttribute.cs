@@ -1,7 +1,10 @@
 ﻿namespace Orchestra.Contracts.Security;
 
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
-public class IsGrantedAttribute(string role) : Attribute
+public class IsGrantedAttribute(string attribute) : Attribute
 {
-    public string Role { get; } = role;
+    public string Attribute { get; } = attribute;
+    public string Role => Attribute;
+    public string? SubjectParameterName { get; set; }
+    public string? Message { get; set; }
 }
