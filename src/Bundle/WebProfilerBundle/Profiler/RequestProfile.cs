@@ -10,5 +10,6 @@ public sealed record RequestProfile(
     int StatusCode,
     double DurationMs,
     string? UserIdentifier,
-    IReadOnlyList<string> UserRoles
+    IReadOnlyList<string> UserRoles,
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, object?>>? CollectorData = null
 );
