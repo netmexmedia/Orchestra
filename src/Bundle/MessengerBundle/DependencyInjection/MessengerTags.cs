@@ -3,6 +3,7 @@
 public static class MessengerTags
 {
     public const string MessageHandler = "messenger.message_handler";
+    public const string Middleware = "messenger.middleware";
     public const string PeriodicTask = "scheduler.periodic_task";
 
     public static class HandlerAttributes
