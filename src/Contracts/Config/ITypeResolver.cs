@@ -1,4 +1,4 @@
-﻿namespace Orchestra.Component.Config.Loader;
+﻿namespace Orchestra.Contracts.Config;
 
 public interface ITypeResolver
 {

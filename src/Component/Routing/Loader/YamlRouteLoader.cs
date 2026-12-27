@@ -1,5 +1,4 @@
-﻿using Orchestra.Component.Config.Loader;
-using Orchestra.Contracts.Config;
+﻿using Orchestra.Contracts.Config;
 
 namespace Orchestra.Component.Routing.Loader;
 
