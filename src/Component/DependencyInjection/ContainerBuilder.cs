@@ -9,7 +9,7 @@ namespace Orchestra.Component.DependencyInjection;
 
 public class ContainerBuilder : IOrchestraContainer
 {
-    private const string CommandAttributeTypeName = "Orchestra.Component.Console.AsCommandAttribute";
+    private const string CommandAttributeTypeName = "Orchestra.Component.Console.Attribute.AsCommandAttribute";
 
     private sealed record DecoratorEntry(int Priority, int Order, Func<object, IOrchestraContainer, object> Factory);
 

@@ -26,9 +26,20 @@ Configure framework paths and locale settings in `config/packages/framework.yaml
 
 ```yaml
 framework:
+  secret: '%env(APP_SECRET)%'
   default_locale: en
   translations_path: translations
   assets_path: assets
+  cors:
+    enabled: true
+    allowed_origins:
+      - 'https://example.com'
+    allowed_methods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+    allowed_headers: [Content-Type, Authorization]
+    exposed_headers: [X-Total-Count]
+    allow_credentials: true
+    max_age: 3600
+    path_prefix: /api
 ```
 
 ## Booting Orchestra on Kestrel
@@ -57,6 +68,7 @@ Extend `AbstractController` and decorate actions with `[Route]` (or define route
 ```csharp
 using Orchestra.Bundle.FrameworkBundle.Controller;
 using Orchestra.Component.HttpFoundation;
+using Orchestra.Component.HttpKernel.Attribute;
 using Orchestra.Component.Routing.Attribute;
 
 namespace App.Controller;
@@ -65,11 +77,12 @@ namespace App.Controller;
 public sealed class ItemController : AbstractController
 {
     [Route("/{id}", Name = "item_show", Methods = ["GET"], Requirements = ["id=\\d+"])]
-    public Response Show(int id, Request request)
-    {
-        var filter = request.Query.Get<string>("filter") ?? "all";
-        return Json(new { id, filter });
-    }
+    public Response Show(int id, [MapQueryParameter] string filter = "all")
+        => Json(new { id, filter });
+
+    [Route("/{id}/export", Name = "item_export", Methods = ["GET"])]
+    public Response Export(int id)
+        => File("exports/item-id.json", "item-{id}.json");
 }
 ```
 
@@ -77,6 +90,7 @@ Inspect all active routes from the CLI:
 
 ```bash
 dotnet run -- debug:router
+dotnet run -- debug:container --tags
 ```
 
 ## Event Listeners & Subscribers
@@ -84,18 +98,17 @@ dotnet run -- debug:router
 Implement `IEventSubscriber` and tag the service in `config/services.yaml`:
 
 ```csharp
+using Orchestra.Component.EventDispatcher;
 using Orchestra.Component.HttpKernel.Event;
-using Orchestra.Contracts.EventDispatcher;
 
 namespace App.EventSubscriber;
 
 public sealed class ResponseHeaderSubscriber : IEventSubscriber
 {
-    public static IReadOnlyDictionary<Type, (string Method, int Priority)> GetSubscribedEvents()
-        => new Dictionary<Type, (string, int)>
-        {
-            [typeof(ResponseEvent)] = (nameof(OnKernelResponse), 0)
-        };
+    public IEnumerable<EventSubscription> GetSubscribedEvents()
+    {
+        yield return EventSubscription.For<ResponseEvent>(OnKernelResponse, priority: 0);
+    }
 
     public void OnKernelResponse(ResponseEvent @event)
         => @event.Response.Headers.Set("X-Powered-By", "Orchestra");
@@ -133,8 +146,8 @@ services:
 Every contract registered by `FrameworkBundle` can be replaced or decorated in `config/services.yaml`:
 ```yaml
 services:
-  App.Translation.DatabaseTranslator:
-    class: App.Translation.DatabaseTranslator
-
-  Orchestra.Contracts.Translation.ITranslator: '@App.Translation.DatabaseTranslator'
+  App.Http.TenantValueResolver:
+    class: App.Http.TenantValueResolver
+    tags:
+      - { name: controller.argument_value_resolver, priority: 75 }
 ```

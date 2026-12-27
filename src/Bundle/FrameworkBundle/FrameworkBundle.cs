@@ -5,14 +5,18 @@ using Orchestra.Component.Config.Definition;
 using Orchestra.Component.DependencyInjection;
 using Orchestra.Component.EventDispatcher;
 using Orchestra.Component.HttpKernel.Event;
+using Orchestra.Contracts.Config;
 using Orchestra.Contracts.EventDispatcher;
 using Orchestra.Contracts.Translation;
 
 namespace Orchestra.Bundle.FrameworkBundle;
 
-public sealed class FrameworkBundle : IOrchestraBundle
+public sealed class FrameworkBundle : IOrchestraBundle, IConfiguration
 {
     public string Alias => FrameworkParameters.Alias;
+
+    public ITreeBuilder GetConfigTreeBuilder()
+        => new FrameworkConfiguration().GetConfigTreeBuilder();
 
     public void Build(ContainerBuilder container, ConfigurationTree config)
     {

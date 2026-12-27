@@ -1,7 +1,12 @@
 ﻿using Orchestra.Component.AssetMapper.Controller;
 using Orchestra.Component.Broadcast;
 using Orchestra.Component.Config.Definition;
+using Orchestra.Component.Console;
 using Orchestra.Component.DependencyInjection;
+using Orchestra.Component.DependencyInjection.Compiler;
+using Orchestra.Component.HttpFoundation;
+using Orchestra.Component.HttpKernel;
+using Orchestra.Component.HttpKernel.EventListener;
 using Orchestra.Component.Webhook.Controller;
 
 namespace Orchestra.Bundle.FrameworkBundle.DependencyInjection;
@@ -30,8 +35,33 @@ public sealed class FrameworkExtension : BundleExtension
             FrameworkParameters.AssetsPath,
             Path.Combine(projectDir, config.GetString(FrameworkParameters.AssetsPathConfigKey) ?? FrameworkParameters.DefaultAssetsDir));
 
+        var corsSection = config.GetSection("cors");
+        if (corsSection.GetBool("enabled"))
+        {
+            var origins = corsSection.GetStringList("allowed_origins");
+            var methods = corsSection.GetStringList("allowed_methods");
+            var headers = corsSection.GetStringList("allowed_headers");
+            var exposed = corsSection.GetStringList("exposed_headers");
+
+            var corsOptions = new CorsOptions
+            {
+                AllowedOrigins = origins.Count > 0 ? origins : ["*"],
+                AllowedMethods = methods.Count > 0 ? methods : [HttpMethods.Get, HttpMethods.Post, HttpMethods.Put, HttpMethods.Patch, HttpMethods.Delete, HttpMethods.Options],
+                AllowedHeaders = headers.Count > 0 ? headers : [HttpHeaders.ContentType, HttpHeaders.Authorization, HttpHeaders.XRequestedWith, HttpKernelHeaders.ApiToken],
+                ExposedHeaders = exposed,
+                AllowCredentials = corsSection.GetBool("allow_credentials"),
+                MaxAge = corsSection.GetInt("max_age", 3600),
+                PathPrefix = corsSection.GetString("path_prefix")
+            };
+
+            container.RegisterInstance(corsOptions);
+            container.Register<CorsListener>()
+                .AddTag(ServiceTagNames.EventSubscriber);
+        }
+
         LoadEmbeddedServices(typeof(FrameworkBundle).Assembly, container);
         RegisterBundleCommands(typeof(FrameworkBundle).Assembly, container);
+        container.TryRegister<ConsoleApplication>();
 
         container.ScanAssembly(typeof(InMemoryHub).Assembly);
         container.ScanAssembly(typeof(WebhookController).Assembly);
