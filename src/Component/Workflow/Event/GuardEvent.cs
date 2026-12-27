@@ -10,4 +10,10 @@ public class GuardEvent<TSubject>(string workflowName, TSubject subject, Transit
     public string CurrentState { get; } = currentState;
     public bool IsBlocked { get; set; }
     public string? BlockReason { get; set; }
+
+    public void SetBlocked(string? reason = null)
+    {
+        IsBlocked = true;
+        BlockReason = reason;
+    }
 }

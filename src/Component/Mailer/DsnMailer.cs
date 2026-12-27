@@ -10,6 +10,11 @@ public class DsnMailer(string dsn = MailerConstants.DefaultDsn, Action<string>? 
 {
     private readonly ConcurrentQueue<Email> _sentEmails = new();
 
+    public DsnMailer(string dsn = MailerConstants.DefaultDsn)
+        : this(dsn, null)
+    {
+    }
+
     public IReadOnlyList<Email> SentEmails => [.. _sentEmails];
 
     public async Task SendAsync(Email email, CancellationToken cancellationToken = default)
