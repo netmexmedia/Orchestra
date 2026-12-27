@@ -29,6 +29,55 @@ public class Request
             HttpHeaders.XmlHttpRequestValue,
             StringComparison.OrdinalIgnoreCase);
 
+    public IReadOnlyList<AcceptHeaderItem> GetAcceptableContentTypes()
+        => AcceptHeaderParser.Parse(Headers.Get<string>(HttpHeaders.Accept));
+
+    public bool Accepts(string mimeType)
+    {
+        var acceptable = GetAcceptableContentTypes();
+        if (acceptable.Count == 0)
+            return true;
+
+        return acceptable.Any(item => item.Matches(mimeType));
+    }
+
+    public string? GetPreferredFormat(IEnumerable<string> supportedMimeTypes)
+    {
+        var supported = supportedMimeTypes.ToList();
+        if (supported.Count == 0)
+            return null;
+
+        var acceptable = GetAcceptableContentTypes();
+        if (acceptable.Count == 0)
+            return supported[0];
+
+        string? bestMatch = null;
+        var bestScore = -1.0;
+
+        foreach (var candidate in supported)
+        {
+            var matchingItem = acceptable
+                .Where(a => a.Matches(candidate))
+                .OrderByDescending(a => a.Specificity)
+                .ThenByDescending(a => a.Quality)
+                .FirstOrDefault();
+
+            if (matchingItem is not null && matchingItem.Quality > bestScore)
+            {
+                bestScore = matchingItem.Quality;
+                bestMatch = candidate;
+            }
+        }
+
+        return bestMatch;
+    }
+
+    public bool PrefersJson()
+        => string.Equals(
+            GetPreferredFormat(["application/json", "text/html"]),
+            "application/json",
+            StringComparison.OrdinalIgnoreCase);
+
     public static Request Create(
         string pathInfo,
         string method = HttpMethods.Get,
