@@ -3,9 +3,14 @@ using Orchestra.Bundle.FrameworkBundle.DependencyInjection;
 using Orchestra.Component.Config.Definition;
 using Orchestra.Component.DependencyInjection;
 using Orchestra.Component.DependencyInjection.Compiler;
+using Orchestra.Component.HttpKernel;
 using Orchestra.Component.Security.Authentication;
 using Orchestra.Component.Security.Authorization;
 using Orchestra.Component.Security.Core;
+using Orchestra.Component.Security.Csrf;
+using Orchestra.Component.Security.Hasher;
+using Orchestra.Contracts.ExpressionLanguage;
+using Orchestra.Contracts.Security;
 
 namespace Orchestra.Bundle.SecurityBundle.DependencyInjection;
 
@@ -15,15 +20,69 @@ public sealed class SecurityExtension : BundleExtension
 
     public override void Load(ConfigurationTree config, ContainerBuilder container)
     {
+        container.RegisterForAutoconfiguration<IVoter>().AddTag(SecurityTags.Voter);
+        container.RegisterForAutoconfiguration<IAuthenticator>().AddTag(SecurityTags.Authenticator);
+
         LoadEmbeddedServices(typeof(SecurityBundle).Assembly, container);
         RegisterBundleCommands(typeof(SecurityBundle).Assembly, container);
 
-        container.TryRegisterInstance(ParseRoleHierarchy(config.GetSection(SecurityParameters.RoleHierarchyKey)));
+        var hierarchy = ParseRoleHierarchy(config.GetSection(SecurityParameters.RoleHierarchyKey));
+        container.TryRegisterInstance(hierarchy);
         container.TryRegisterInstance<IReadOnlyList<FirewallConfig>>(ParseFirewalls(config.GetSection(SecurityParameters.FirewallsKey)));
         container.TryRegisterInstance<IReadOnlyList<AccessControlRule>>(ParseAccessControl(config));
         container.TryRegisterInstance(new List<IAuthenticator>());
+        container.TryRegisterInstance(new List<IVoter>());
 
+        container.TryRegister<IPasswordHasher, Pbkdf2PasswordHasher>();
+        container.TryRegister<IPasswordHasherFactory, PasswordHasherFactory>();
+
+        container.Register<RoleVoter>(c => new RoleVoter(c.Get<RoleHierarchy>()))
+            .AddTag(SecurityTags.Voter);
+
+        container.Register<ExpressionVoter>(c => new ExpressionVoter(
+                c.Get<IExpressionLanguage>(),
+                c.Get<RoleHierarchy>()))
+            .AddTag(SecurityTags.Voter);
+
+        var admSection = config.GetSection(SecurityParameters.AccessDecisionManagerKey);
+        var strategy = Enum.TryParse<AccessDecisionStrategy>(
+            admSection.GetString(SecurityParameters.StrategyKey),
+            ignoreCase: true,
+            out var parsedStrategy)
+            ? parsedStrategy
+            : AccessDecisionStrategy.Affirmative;
+        var allowIfAllAbstain = admSection.GetBool(SecurityParameters.AllowIfAllAbstainKey, false);
+
+        container.Register<AccessDecisionManager>(c =>
+        {
+            var voters = container.FindTaggedServiceIds(SecurityTags.Voter)
+                .Select(x => (IVoter)c.Get(x.Definition.ServiceType))
+                .Distinct()
+                .ToList();
+
+            return new AccessDecisionManager(voters, strategy, allowIfAllAbstain);
+        });
+
+        container.Register<SecurityContext>(c => new SecurityContext(
+            c.Get<RoleHierarchy>(),
+            c.Get<AccessDecisionManager>()));
+
+        container.Register<ICsrfTokenManager>(c => new SessionCsrfTokenManager(
+            c.Has(typeof(RequestStack)) ? c.Get<RequestStack>() : null));
+
+        RegisterBuiltInAuthenticators(container);
         RegisterFirewallListener(container);
+    }
+
+    private static void RegisterBuiltInAuthenticators(ContainerBuilder container)
+    {
+        if (container.Has(typeof(IAccessTokenHandler)) && container.Has(typeof(IUserProvider)))
+        {
+            container.Register<AccessTokenAuthenticator>(c => new AccessTokenAuthenticator(
+                    c.Get<IAccessTokenHandler>(),
+                    c.Get<IUserProvider>()))
+                .AddTag(SecurityTags.Authenticator);
+        }
     }
 
     private static void RegisterFirewallListener(ContainerBuilder container)
@@ -32,11 +91,22 @@ public sealed class SecurityExtension : BundleExtension
             return;
 
         var def = container.Register<FirewallListener>();
-        def.Factory = c => new FirewallListener(
-            c.Get<List<IAuthenticator>>(),
-            c.Get<SecurityContext>(),
-            c.Get<IReadOnlyList<FirewallConfig>>(),
-            c.Get<IReadOnlyList<AccessControlRule>>());
+        def.Factory = c =>
+        {
+            var authenticators = container.Definitions.Values
+                .Where(d => typeof(IAuthenticator).IsAssignableFrom(d.ImplementationType) &&
+                            !d.ImplementationType.IsAbstract)
+                .DistinctBy(d => d.ServiceType)
+                .Select(d => (IAuthenticator)c.Get(d.ServiceType))
+                .ToList();
+
+            return new FirewallListener(
+                authenticators,
+                c.Get<SecurityContext>(),
+                c.Get<IReadOnlyList<FirewallConfig>>(),
+                c.Get<IReadOnlyList<AccessControlRule>>(),
+                c.Has(typeof(ICsrfTokenManager)) ? c.Get<ICsrfTokenManager>() : null);
+        };
         def.AddTag(ServiceTagNames.EventSubscriber);
     }
 

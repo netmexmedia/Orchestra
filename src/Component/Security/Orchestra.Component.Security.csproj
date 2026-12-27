@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="..\..\Contracts\ExpressionLanguage\Orchestra.Contracts.ExpressionLanguage.csproj" />
     <ProjectReference Include="..\..\Contracts\Security\Orchestra.Contracts.Security.csproj" />
     <ProjectReference Include="..\HttpFoundation\Orchestra.Component.HttpFoundation.csproj" />
     <ProjectReference Include="..\EventDispatcher\Orchestra.Component.EventDispatcher.csproj" />
