@@ -53,6 +53,12 @@ public class Response
             return;
         }
 
-        Headers.Set(HttpHeaders.SetCookie, _cookies.Select(c => c.ToHeaderValue()).ToList());
+        if (_cookies.Count == 1)
+        {
+            Headers.Set(HttpHeaders.SetCookie, _cookies[0].ToHeaderValue());
+            return;
+        }
+
+        Headers.Set(HttpHeaders.SetCookie, string.Join("\n", _cookies.Select(c => c.ToHeaderValue())));
     }
 }
