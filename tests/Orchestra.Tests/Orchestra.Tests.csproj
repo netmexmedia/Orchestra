@@ -30,7 +30,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Bridge\EntityFrameworkCore\" />
     <Folder Include="Bridge\Fluid\" />
   </ItemGroup>
 

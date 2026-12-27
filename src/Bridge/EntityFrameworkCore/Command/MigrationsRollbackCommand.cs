@@ -1,12 +1,12 @@
-﻿using Orchestra.Component.Console;
+﻿using Orchestra.Bridge.EntityFrameworkCore.Migration;
 using Orchestra.Component.Console.Attribute;
 using Orchestra.Component.Console.Input;
 using Orchestra.Component.Console.Output;
 
-namespace Orchestra.Bridge.EntityFrameworkCore;
+namespace Orchestra.Bridge.EntityFrameworkCore.Command;
 
 [AsCommand("ef:migrations:rollback", "Rolls back the most recently executed migration")]
-public class MigrationsRollbackCommand(MigrationExecutor executor) : Command
+public class MigrationsRollbackCommand(MigrationExecutor executor) : Component.Console.Command
 {
     public override async Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)
     {

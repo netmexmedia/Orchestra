@@ -1,12 +1,11 @@
-﻿using Orchestra.Component.Console;
-using Orchestra.Component.Console.Attribute;
+﻿using Orchestra.Component.Console.Attribute;
 using Orchestra.Component.Console.Input;
 using Orchestra.Component.Console.Output;
 
-namespace Orchestra.Bridge.EntityFrameworkCore;
+namespace Orchestra.Bridge.EntityFrameworkCore.Command;
 
 [AsCommand("ef:schema:drop", "Drops the database schema (requires --force)")]
-public class SchemaDropCommand(OrchestraEntityManager em) : Command
+public class SchemaDropCommand(OrchestraEntityManager em) : Component.Console.Command
 {
     public override async Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)
     {

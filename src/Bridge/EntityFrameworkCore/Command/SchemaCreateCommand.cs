@@ -1,12 +1,11 @@
-﻿using Orchestra.Component.Console;
-using Orchestra.Component.Console.Attribute;
+﻿using Orchestra.Component.Console.Attribute;
 using Orchestra.Component.Console.Input;
 using Orchestra.Component.Console.Output;
 
-namespace Orchestra.Bridge.EntityFrameworkCore;
+namespace Orchestra.Bridge.EntityFrameworkCore.Command;
 
 [AsCommand("ef:schema:create", "Creates the database schema for all mapped [Entity] classes")]
-public class SchemaCreateCommand(OrchestraEntityManager em) : Command
+public class SchemaCreateCommand(OrchestraEntityManager em) : Component.Console.Command
 {
     public override async Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)
     {

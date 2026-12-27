@@ -1,12 +1,12 @@
-﻿using Orchestra.Component.Console;
+﻿using Orchestra.Bridge.EntityFrameworkCore.Fixture;
 using Orchestra.Component.Console.Attribute;
 using Orchestra.Component.Console.Input;
 using Orchestra.Component.Console.Output;
 
-namespace Orchestra.Bridge.EntityFrameworkCore;
+namespace Orchestra.Bridge.EntityFrameworkCore.Command;
 
 [AsCommand("ef:fixtures:load", "Loads data fixtures into your database (use --purge to clear tables first)")]
-public class FixturesLoadCommand(FixtureLoader loader) : Command
+public class FixturesLoadCommand(FixtureLoader loader) : Component.Console.Command
 {
     public override async Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)
     {

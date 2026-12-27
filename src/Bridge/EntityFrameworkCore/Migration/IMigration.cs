@@ -1,4 +1,4 @@
-﻿namespace Orchestra.Bridge.EntityFrameworkCore;
+﻿namespace Orchestra.Bridge.EntityFrameworkCore.Migration;
 
 public interface IMigration
 {

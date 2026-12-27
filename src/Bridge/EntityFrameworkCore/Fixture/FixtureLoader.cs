@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Orchestra.Bridge.EntityFrameworkCore.Exception;
 
-namespace Orchestra.Bridge.EntityFrameworkCore;
+namespace Orchestra.Bridge.EntityFrameworkCore.Fixture;
 
 public class FixtureLoader(OrchestraEntityManager em, IEnumerable<IFixture> fixtures)
 {
@@ -21,6 +22,7 @@ public class FixtureLoader(OrchestraEntityManager em, IEnumerable<IFixture> fixt
                 }
             }
         }
+
         var ordered = SortFixtures(fixtures);
 
         foreach (var fixture in ordered)
@@ -44,7 +46,7 @@ public class FixtureLoader(OrchestraEntityManager em, IEnumerable<IFixture> fixt
             var type = fixture.GetType();
             if (visited.Contains(type)) return;
             if (!visiting.Add(type))
-                throw new InvalidOperationException($"Circular fixture dependency detected involving \"{type.Name}\".");
+                throw new EntityFrameworkBridgeException($"Circular fixture dependency detected involving \"{type.Name}\".");
 
             foreach (var depType in fixture.GetDependencies())
             {

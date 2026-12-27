@@ -1,12 +1,12 @@
-﻿using Orchestra.Component.Console;
+﻿using Orchestra.Bridge.EntityFrameworkCore.Migration;
 using Orchestra.Component.Console.Attribute;
 using Orchestra.Component.Console.Input;
 using Orchestra.Component.Console.Output;
 
-namespace Orchestra.Bridge.EntityFrameworkCore;
+namespace Orchestra.Bridge.EntityFrameworkCore.Command;
 
 [AsCommand("ef:migrations:status", "Displays the execution status of all migrations")]
-public class MigrationsStatusCommand(MigrationExecutor executor) : Command
+public class MigrationsStatusCommand(MigrationExecutor executor) : Component.Console.Command
 {
     public override async Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)
     {

@@ -1,7 +1,7 @@
 ﻿using System.Data;
 using Microsoft.EntityFrameworkCore;
 
-namespace Orchestra.Bridge.EntityFrameworkCore;
+namespace Orchestra.Bridge.EntityFrameworkCore.Migration;
 
 public class MigrationExecutor(OrchestraEntityManager em, IEnumerable<IMigration> migrations)
 {

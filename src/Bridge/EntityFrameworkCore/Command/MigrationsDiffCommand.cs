@@ -1,13 +1,12 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Orchestra.Component.Console;
 using Orchestra.Component.Console.Attribute;
 using Orchestra.Component.Console.Input;
 using Orchestra.Component.Console.Output;
 
-namespace Orchestra.Bridge.EntityFrameworkCore;
+namespace Orchestra.Bridge.EntityFrameworkCore.Command;
 
 [AsCommand("ef:migrations:diff", "Generates a new Version*.cs migration from your [Entity] models")]
-public class MigrationsDiffCommand(OrchestraEntityManager em) : Command
+public class MigrationsDiffCommand(OrchestraEntityManager em) : Component.Console.Command
 {
     public override async Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)
     {
@@ -29,7 +28,6 @@ public class MigrationsDiffCommand(OrchestraEntityManager em) : Command
             return $"        AddSql(\"{escaped};\");";
         });
 
-        // Auto-generate DROP TABLE statements for Down()
         var downLines = statements
             .Where(s => s.StartsWith("CREATE TABLE", StringComparison.OrdinalIgnoreCase))
             .Select(s =>

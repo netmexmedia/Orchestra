@@ -1,4 +1,4 @@
-﻿namespace Orchestra.Bridge.EntityFrameworkCore;
+﻿namespace Orchestra.Bridge.EntityFrameworkCore.Fixture;
 
 public interface IFixture
 {
