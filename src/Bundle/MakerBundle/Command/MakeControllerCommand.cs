@@ -8,6 +8,11 @@ namespace Orchestra.Bundle.MakerBundle.Command;
 [AsCommand("make:controller", "Creates a new Symfony-style AbstractController class")]
 public sealed class MakeControllerCommand(MakerOptions options) : Component.Console.Command
 {
+    public override void Configure()
+    {
+        AddArgument("name", required: false, description: "Controller class name (e.g. CategoryController)");
+    }
+
     public override async Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)
     {
         var rawName = MakerHelper.Ask(input, 0, "Choose a name for your controller class (e.g. CategoryController)", "CategoryController");

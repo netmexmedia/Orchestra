@@ -5,9 +5,15 @@ using Orchestra.Component.Console.Output;
 
 namespace Orchestra.Bundle.MakerBundle.Command;
 
-[AsCommand("make:entity", "Creates an EntityFramework-style [Entity] class")]
+[AsCommand("make:entity", "Creates an EntityFramework-style [Entity] class and EntityRepository")]
 public sealed class MakeEntityCommand(MakerOptions options) : Component.Console.Command
 {
+    public override void Configure()
+    {
+        AddArgument("name", required: false, description: "Entity class name (e.g. Product)");
+        AddOption("no-interaction", "n", "Do not ask interactive property prompts");
+    }
+
     public override async Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)
     {
         var rawName = MakerHelper.Ask(input, 0, "Class name of the entity to create (e.g. Product)", "Product");
@@ -29,7 +35,7 @@ public sealed class MakeEntityCommand(MakerOptions options) : Component.Console.
             }
         }
 
-        var result = await new EntityGenerator(options).GenerateAsync(rawName, props, cancellationToken);
+        var result = await new EntityGenerator(options).GenerateAsync(rawName, props, generateRepository: true, cancellationToken);
 
         if (!result.Success)
         {
@@ -37,7 +43,9 @@ public sealed class MakeEntityCommand(MakerOptions options) : Component.Console.
             return Failure;
         }
 
-        output.Success(result.Message);
+        foreach (var file in result.CreatedFiles)
+            output.Success($"created: {Path.GetRelativePath(Directory.GetCurrentDirectory(), file)}");
+
         return Success;
     }
 }
