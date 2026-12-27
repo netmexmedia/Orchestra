@@ -14,13 +14,13 @@ public class OrchestraKernel
     private readonly List<Action<ContainerBuilder>> _serviceConfigurators = [];
     private string _projectDir = Directory.GetCurrentDirectory();
     private string _configPath = Path.Combine(Directory.GetCurrentDirectory(), "config");
-    private string _environment = Environment.GetEnvironmentVariable("APP_ENV") ?? "dev";
+    private string _environment = NormalizeEnvironment(Environment.GetEnvironmentVariable("APP_ENV") ?? "dev");
 
     public ContainerBuilder Container { get; } = new();
 
     public OrchestraKernel SetProjectDirectory(string path) { _projectDir = path; _configPath = Path.Combine(path, "config"); return this; }
     public OrchestraKernel SetConfigDirectory(string path) { _configPath = path; return this; }
-    public OrchestraKernel SetEnvironment(string env) { _environment = env; return this; }
+    public OrchestraKernel SetEnvironment(string env) { _environment = NormalizeEnvironment(env); return this; }
     public OrchestraKernel SetTranslationsDirectory(string path) { Container.SetParameter("framework.translations_path", path); return this; }
     public OrchestraKernel SetAssetsDirectory(string path) { Container.SetParameter("framework.assets_path", path); return this; }
     public OrchestraKernel SetDefaultLocale(string locale) { Container.SetParameter("framework.default_locale", locale); return this; }
@@ -95,4 +95,12 @@ public class OrchestraKernel
         }
         return this;
     }
+
+    private static string NormalizeEnvironment(string env) => env.Trim().ToLowerInvariant() switch
+    {
+        "development" => "dev",
+        "production" => "prod",
+        "staging" => "stage",
+        var other => other
+    };
 }

@@ -1,5 +1,0 @@
-﻿maker:
-  root_namespace: OrchestraApp
-  src_dir: src
-  templates_dir: templates
-  migrations_dir: migrations
