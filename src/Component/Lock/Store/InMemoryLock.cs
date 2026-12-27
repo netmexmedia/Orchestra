@@ -3,32 +3,40 @@ using Orchestra.Contracts.Lock;
 
 namespace Orchestra.Component.Lock.Store;
 
-sealed class InMemoryLock(string resource, TimeSpan ttl, ConcurrentDictionary<string, DateTimeOffset> store) : ILock
+internal sealed class InMemoryLock(
+    string resource,
+    TimeSpan ttl,
+    ConcurrentDictionary<string, LockEntry> store,
+    TimeProvider timeProvider) : ILock
 {
+    private LockEntry? _ownedEntry;
+
     public string Resource { get; } = resource;
-    public bool IsAcquired { get; private set; }
+    public bool IsAcquired => _ownedEntry is not null && _ownedEntry.ExpiresAt > timeProvider.GetUtcNow();
 
     public Task<bool> AcquireAsync(CancellationToken cancellationToken = default)
     {
-        var now = DateTimeOffset.UtcNow;
-        var expiresAt = now.Add(ttl);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var now = timeProvider.GetUtcNow();
+        var candidate = new LockEntry(Guid.NewGuid(), now.Add(ttl));
 
         while (true)
         {
-            if (store.TryGetValue(Resource, out var existingExpiry))
+            if (store.TryGetValue(Resource, out var existing))
             {
-                if (existingExpiry > now)
+                if (existing.ExpiresAt > now)
                     return Task.FromResult(false);
 
-                if (store.TryUpdate(Resource, expiresAt, existingExpiry))
+                if (store.TryUpdate(Resource, candidate, existing))
                 {
-                    IsAcquired = true;
+                    _ownedEntry = candidate;
                     return Task.FromResult(true);
                 }
             }
-            else if (store.TryAdd(Resource, expiresAt))
+            else if (store.TryAdd(Resource, candidate))
             {
-                IsAcquired = true;
+                _ownedEntry = candidate;
                 return Task.FromResult(true);
             }
         }
@@ -36,11 +44,12 @@ sealed class InMemoryLock(string resource, TimeSpan ttl, ConcurrentDictionary<st
 
     public Task ReleaseAsync(CancellationToken cancellationToken = default)
     {
-        if (IsAcquired)
+        if (_ownedEntry is { } entry)
         {
-            store.TryRemove(Resource, out _);
-            IsAcquired = false;
+            store.TryRemove(new KeyValuePair<string, LockEntry>(Resource, entry));
+            _ownedEntry = null;
         }
+
         return Task.CompletedTask;
     }
 
