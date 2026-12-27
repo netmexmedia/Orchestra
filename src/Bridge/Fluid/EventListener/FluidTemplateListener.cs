@@ -4,7 +4,7 @@ using Orchestra.Component.HttpFoundation;
 using Orchestra.Component.HttpKernel.Event;
 using Orchestra.Component.Routing.Loader;
 
-namespace Orchestra.Bridge.Fluid;
+namespace Orchestra.Bridge.Fluid.EventListener;
 
 public class FluidTemplateListener(FluidRenderer renderer, bool debug = true) : IEventSubscriber
 {
@@ -19,10 +19,10 @@ public class FluidTemplateListener(FluidRenderer renderer, bool debug = true) : 
         var templateAttr = controllerRef?.Method.GetCustomAttribute<TemplateAttribute>();
 
         if (templateAttr is null)
-            return; // Let JsonViewListener handle non-template endpoints!
+            return;
 
         if (debug)
-            renderer.ClearCache(); // Hot-reload templates during development
+            renderer.ClearCache();
 
         var html = await renderer.RenderAsync(templateAttr.TemplatePath, @event.ControllerResult);
         var headers = new Dictionary<string, object?>

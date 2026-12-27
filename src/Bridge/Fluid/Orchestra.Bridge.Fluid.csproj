@@ -12,10 +12,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\Component\Config\Orchestra.Component.Config.csproj" />
     <ProjectReference Include="..\..\Component\HttpFoundation\Orchestra.Component.HttpFoundation.csproj" />
     <ProjectReference Include="..\..\Component\HttpKernel\Orchestra.Component.HttpKernel.csproj" />
     <ProjectReference Include="..\..\Component\EventDispatcher\Orchestra.Component.EventDispatcher.csproj" />
     <ProjectReference Include="..\..\Component\Routing\Orchestra.Component.Routing.csproj" />
+    <ProjectReference Include="..\..\Component\Security\Orchestra.Component.Security.csproj" />
     <ProjectReference Include="..\..\Contracts\Translation\Orchestra.Contracts.Translation.csproj" />
     <ProjectReference Include="..\..\Contracts\AssetMapper\Orchestra.Contracts.AssetMapper.csproj" />
   </ItemGroup>

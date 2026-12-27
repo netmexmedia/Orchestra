@@ -1,6 +1,6 @@
 ﻿using Fluid;
 
-namespace Orchestra.Bridge.Fluid;
+namespace Orchestra.Bridge.Fluid.FileProvider;
 
 public sealed class LocalTemplateFileProvider(string rootDirectory) : ITemplateFileProvider
 {

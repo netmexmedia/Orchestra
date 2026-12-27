@@ -17,7 +17,7 @@ FluidBundle/
 ```
 
 ## Configuration
-Configure the templates directory in `config/packages/fluid.yaml`:
+Configure the templates directory in `config/packages/fluid.yaml` (validated automatically against `FluidConfiguration`):
 
 ```yaml
 fluid:
@@ -26,11 +26,11 @@ fluid:
 
 ## Registered Services
 
-| Service / Contract        | Implementation            | Description                                                                                         |
-|---------------------------|---------------------------|-----------------------------------------------------------------------------------------------------|
-| **FluidRenderer**         | **FluidRenderer**         | Renders `.liquid` templates from %fluid.default_path% with ITranslator and IAssetMapper integration |
-| **FluidTemplateListener** | **FluidTemplateListener** | Event subscriber rendering controller return values decorated with `[Template]`                     |
-| **FluidOptions**          | **FluidOptions**          | Resolved template path and debug settings                                                           |
+| Service / Contract        | Implementation            | Description                                                                                               |
+|---------------------------|---------------------------|-----------------------------------------------------------------------------------------------------------|
+| **FluidRenderer**         | **FluidRenderer**         | Renders `.liquid` templates from `%fluid.default_path%` with `ITranslator` and `IAssetMapper` integration |
+| **FluidTemplateListener** | **FluidTemplateListener** | Event subscriber rendering controller return values decorated with `[Template]`                           |
+| **FluidOptions**          | **FluidOptions**          | Resolved template path and debug settings                                                                 |
 
 ## Service Tags
-* **kernel.event_subscriber** : Registers FluidTemplateListener into `EventDispatcher` during container compilation.
+* **kernel.event_subscriber** : Registers `FluidTemplateListener` into `EventDispatcher` during container compilation.
