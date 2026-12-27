@@ -1,8 +1,13 @@
 ﻿using Orchestra.Component.HttpFoundation;
+using Orchestra.Contracts.HttpKernel;
 
 namespace Orchestra.Component.HttpKernel.Event;
 
-public class ExceptionEvent(Request request, System.Exception throwable) : KernelEvent(request)
+public class ExceptionEvent(
+    Request request,
+    System.Exception throwable,
+    HttpRequestType requestType = HttpRequestType.MainRequest)
+    : KernelEvent(request, requestType)
 {
     public System.Exception Throwable { get; set; } = throwable;
     public Response? Response { get; private set; }

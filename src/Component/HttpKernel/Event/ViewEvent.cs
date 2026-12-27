@@ -1,8 +1,13 @@
 ﻿using Orchestra.Component.HttpFoundation;
+using Orchestra.Contracts.HttpKernel;
 
 namespace Orchestra.Component.HttpKernel.Event;
 
-public class ViewEvent(Request request, object? controllerResult) : KernelEvent(request)
+public class ViewEvent(
+    Request request,
+    object? controllerResult,
+    HttpRequestType requestType = HttpRequestType.MainRequest)
+    : KernelEvent(request, requestType)
 {
     public object? ControllerResult { get; } = controllerResult;
     public Response? Response { get; private set; }

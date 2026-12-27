@@ -17,19 +17,25 @@ public class SessionListener(SessionStorage storage) : IEventSubscriber
 
     private void OnKernelRequest(RequestEvent @event)
     {
+        if (!@event.IsMainRequest)
+            return;
+
         var sessionId = @event.Request.Cookies.Get<string>(CookieName);
         @event.Request.Session = storage.GetOrCreate(sessionId);
     }
 
     private void OnKernelResponse(ResponseEvent @event)
     {
+        if (!@event.IsMainRequest)
+            return;
+
         var session = @event.Request.Session;
         if (session is null) return;
 
         var incomingId = @event.Request.Cookies.Get<string>(CookieName);
         if (session.IsModified || incomingId != session.Id)
         {
-            @event.Response.Headers.Set(HttpHeaders.SetCookie, $"{CookieName}={session.Id}; Path=/; HttpOnly; SameSite=Lax");
+            @event.Response.SetCookie(Cookie.Create(CookieName, session.Id, httpOnly: true, sameSite: SameSiteMode.Lax));
         }
     }
 }

@@ -1,6 +1,6 @@
 ﻿# Orchestra.Component.HttpKernel
 
-Orchestra's event-driven HTTP request/response pipeline (`HttpKernel`), controller argument resolution, and built-in HTTP lifecycle listeners.
+Orchestra's event-driven HTTP request/response pipeline (`HttpKernel`), sub-request stack, controller argument resolution, and built-in HTTP lifecycle listeners.
 
 ## Dependencies
 - `Orchestra.Contracts.HttpKernel`
@@ -17,12 +17,14 @@ Orchestra's event-driven HTTP request/response pipeline (`HttpKernel`), controll
 ```csharp
 var kernel = new HttpKernel(dispatcher, container, argumentResolver);
 var response = await kernel.HandleAsync(Request.Create("/items/7", HttpMethods.Get));
+await kernel.TerminateAsync(request, response);
 ```
 
 ## Key Features & Extension Points
-* Lifecycle Events: `RequestEvent`, `ControllerEvent`, `ViewEvent`, `ResponseEvent`, and `ExceptionEvent`.
-* Argument Value Resolvers (`IArgumentValueResolver`): `RequestValueResolver`, `RequestPayloadValueResolver` (`[MapRequestPayload]`), `UploadedFileValueResolver`, `RequestAttributeValueResolver`, and `ServiceValueResolver`.
-* Built-in Subscribers: `RouterListener`, `SessionListener`, `RateLimitListener` (`[RateLimit]`), `JsonViewListener` (`[StatusCode]`, `[SerializerGroups]`), `CacheListener` (`[Cache]`), and `ExceptionListener`.
+* Lifecycle Events: `RequestEvent`, `ControllerEvent`, `ViewEvent`, `ResponseEvent`, `ExceptionEvent`, `FinishRequestEvent`, and `TerminateEvent`.
+* Sub-requests & `RequestStack`: Execute nested sub-requests via `HandleAsync(subRequest, HttpRequestType.SubRequest)` while inspecting `RequestStack.MainRequest`, `CurrentRequest`, and `ParentRequest`.
+* Argument Value Resolvers (`IArgumentValueResolver`): `RequestValueResolver`, `RequestPayloadValueResolver` (`[MapRequestPayload]`), `QueryParameterValueResolver` (`[MapQueryParameter]`), `UploadedFileValueResolver`, `RequestAttributeValueResolver`, and `ServiceValueResolver`.
+* Built-in Subscribers: `CorsListener` (`CorsOptions`), `RouterListener`, `SessionListener`, `RateLimitListener` (`[RateLimit]`), `JsonViewListener` (`[StatusCode]`, `[SerializerGroups]`), `CacheListener` (`[Cache]`), and `ExceptionListener`.
 
 ## Exceptions (`IHttpKernelException`)
 
