@@ -1,2 +1,0 @@
-﻿messenger:
-  mailer_dsn: '%env(MAILER_DSN)%'

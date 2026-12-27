@@ -1,7 +1,0 @@
-﻿bin/
-obj/
-var/*
-!var/.gitkeep
-.idea/
-.vs/
-.env.local

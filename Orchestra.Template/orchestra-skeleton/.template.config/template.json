@@ -1,0 +1,51 @@
+﻿{
+  "$schema": "http://schemastore.org",
+  "author": "Orchestra",
+  "classifications": [ "Web", "API", "MVC", "Orchestra", "Symfony" ],
+  "identity": "Orchestra.Skeleton.CSharp",
+  "name": "Orchestra Web Application",
+  "shortName": "orchestra",
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "sourceName": "OrchestraApp",
+  "preferNameDirectory": true,
+  "symbols": {
+    "webapp": {
+      "type": "parameter",
+      "datatype": "bool",
+      "defaultValue": "false",
+      "description": "Include full-stack web bundles (Fluid, Security, EntityFrameworkCore, Messenger, WebProfiler, Maker)."
+    }
+  },
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "condition": "(!webapp)",
+          "exclude": [
+            "templates/**",
+            "migrations/**",
+            "config/packages/entity_framework.yaml",
+            "config/packages/fluid.yaml",
+            "config/packages/maker.yaml",
+            "config/packages/messenger.yaml",
+            "config/packages/security.yaml",
+            "config/packages/web_profiler.yaml"
+          ]
+        }
+      ]
+    }
+  ],
+  "postActions": [
+    {
+      "actionId": "210D431B-A78B-4D2F-B762-4ED3E3EA9025",
+      "continueOnError": true,
+      "description": "Restore NuGet packages required by this project.",
+      "manualInstructions": [
+        { "text": "Run 'dotnet restore'" }
+      ]
+    }
+  ]
+}
