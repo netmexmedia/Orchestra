@@ -37,6 +37,9 @@
   <Folder Name="/src/Component/AssetMapper/">
     <Project Path="src/Component/AssetMapper/Orchestra.Component.AssetMapper.csproj" />
   </Folder>
+  <Folder Name="/src/Component/Broadcast/">
+    <Project Path="src/Component/Broadcast/Orchestra.Component.Broadcast.csproj" />
+  </Folder>
   <Folder Name="/src/Component/Clock/">
     <Project Path="src/Component/Clock/Orchestra.Component.Clock.csproj" />
   </Folder>
@@ -66,9 +69,6 @@
   </Folder>
   <Folder Name="/src/Component/Mailer/">
     <Project Path="src/Component/Mailer/Orchestra.Component.Mailer.csproj" />
-  </Folder>
-  <Folder Name="/src/Component/Mercure/">
-    <Project Path="src/Component/Mercure/Orchestra.Component.Mercure.csproj" />
   </Folder>
   <Folder Name="/src/Component/Messenger/">
     <Project Path="src/Component/Messenger/Orchestra.Component.Messenger.csproj" />
@@ -104,6 +104,9 @@
   <Folder Name="/src/Contracts/AssetMapper/">
     <Project Path="src/Contracts/AssetMapper/Orchestra.Contracts.AssetMapper.csproj" />
   </Folder>
+  <Folder Name="/src/Contracts/Broadcast/">
+    <Project Path="src/Contracts/Broadcast/Orchestra.Contracts.Broadcast.csproj" />
+  </Folder>
   <Folder Name="/src/Contracts/Clock/">
     <Project Path="src/Contracts/Clock/Orchestra.Contracts.Clock.csproj" />
   </Folder>
@@ -124,9 +127,6 @@
   </Folder>
   <Folder Name="/src/Contracts/Mailer/">
     <Project Path="src/Contracts/Mailer/Orchestra.Contracts.Mailer.csproj" />
-  </Folder>
-  <Folder Name="/src/Contracts/Mercure/">
-    <Project Path="src/Contracts/Mercure/Orchestra.Contracts.Mercure.csproj" />
   </Folder>
   <Folder Name="/src/Contracts/Messenger/">
     <Project Path="src/Contracts/Messenger/Orchestra.Contracts.Messenger.csproj" />

@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="..\..\Contracts\Mercure\Orchestra.Contracts.Mercure.csproj" />
+    <ProjectReference Include="..\..\Contracts\Broadcast\Orchestra.Contracts.Broadcast.csproj" />
     <ProjectReference Include="..\..\Contracts\Service\Orchestra.Contracts.Service.csproj" />
     <ProjectReference Include="..\HttpFoundation\Orchestra.Component.HttpFoundation.csproj" />
     <ProjectReference Include="..\Routing\Orchestra.Component.Routing.csproj" />

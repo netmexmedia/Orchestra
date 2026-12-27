@@ -1,29 +1,52 @@
-﻿using System.Net;
+﻿using System.Collections.Concurrent;
+using System.Net;
 using System.Net.Mail;
+using Orchestra.Component.Mailer.Exception;
 using Orchestra.Contracts.Mailer;
 
 namespace Orchestra.Component.Mailer;
 
-public class DsnMailer(string dsn = "log://default") : IMailer
+public class DsnMailer(string dsn = MailerConstants.DefaultDsn, Action<string>? logger = null) : IMailer
 {
+    private readonly ConcurrentQueue<Email> _sentEmails = new();
+
+    public DsnMailer(string dsn = MailerConstants.DefaultDsn)
+        : this(dsn, null)
+    {
+    }
+
+    public IReadOnlyList<Email> SentEmails => [.. _sentEmails];
+
     public async Task SendAsync(Email email, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(dsn) || dsn.StartsWith("null://", StringComparison.OrdinalIgnoreCase))
-            return;
+        ArgumentNullException.ThrowIfNull(email);
 
-        if (dsn.StartsWith("log://", StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(dsn) || dsn.StartsWith(MailerConstants.NullSchemePrefix, StringComparison.OrdinalIgnoreCase))
         {
-            Console.WriteLine($"[Mailer] To: {string.Join(", ", email.ToAddresses)} | Subject: {email.SubjectLine} | Body: {email.TextBody ?? email.HtmlBody}");
+            _sentEmails.Enqueue(email);
             return;
         }
 
-        if (!Uri.TryCreate(dsn, UriKind.Absolute, out var uri) || !uri.Scheme.Equals("smtp", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"Unsupported MAILER_DSN scheme: \"{dsn}\".");
+        if (dsn.StartsWith(MailerConstants.LogSchemePrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            var entry = $"[Mailer] To: {string.Join(", ", email.ToAddresses)} | Subject: {email.SubjectLine} | Body: {email.TextBody ?? email.HtmlBody}";
+            (logger ?? Console.WriteLine)(entry);
+            _sentEmails.Enqueue(email);
+            return;
+        }
 
-        var port = uri.Port > 0 ? uri.Port : 587;
+        if (!Uri.TryCreate(dsn, UriKind.Absolute, out var uri) ||
+            (!uri.Scheme.Equals(MailerConstants.SmtpScheme, StringComparison.OrdinalIgnoreCase) &&
+             !uri.Scheme.Equals(MailerConstants.SmtpsScheme, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new UnsupportedSchemeException(dsn);
+        }
+
+        var port = uri.Port > 0 ? uri.Port : MailerConstants.DefaultSmtpPort;
         using var client = new SmtpClient(uri.Host, port)
         {
-            EnableSsl = port is 587 or 465
+            EnableSsl = uri.Scheme.Equals(MailerConstants.SmtpsScheme, StringComparison.OrdinalIgnoreCase) ||
+                        port is MailerConstants.DefaultSmtpPort or MailerConstants.ImplicitTlsSmtpPort
         };
 
         if (!string.IsNullOrEmpty(uri.UserInfo))
@@ -45,6 +68,14 @@ public class DsnMailer(string dsn = "log://default") : IMailer
         foreach (var to in email.ToAddresses)
             message.To.Add(to);
 
-        await client.SendMailAsync(message, cancellationToken);
+        try
+        {
+            await client.SendMailAsync(message, cancellationToken);
+            _sentEmails.Enqueue(email);
+        }
+        catch (SmtpException ex)
+        {
+            throw new TransportException($"Failed to send email via \"{uri.Host}:{port}\": {ex.Message}", ex);
+        }
     }
 }

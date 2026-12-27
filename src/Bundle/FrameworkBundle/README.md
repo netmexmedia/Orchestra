@@ -55,7 +55,7 @@ framework:
 | **IAssetMapper**         | **LocalAssetMapper**         | Static asset resolution from **%framework.assets_path%**        |
 | **IValidator**           | **DataAnnotationsValidator** | Model and payload validation                                    |
 | **ISerializer**          | **GroupAwareJsonSerializer** | Serialization-group aware JSON serializer                       |
-| **IHub**                 | **InMemoryHub**              | Mercure real-time pub/sub hub                                   |
+| **IHub**                 | **InMemoryHub**              | Broadcast real-time pub/sub hub                                   |
 | **ILockFactory**         | **InMemoryLockFactory**      | Distributed/local lock factory                                  |
 | **IClock**               | **SystemClock**              | Injectable system clock abstraction                             |
 | **IExpressionLanguage**  | **ExpressionEvaluator**      | Dynamic expression evaluator                                    |

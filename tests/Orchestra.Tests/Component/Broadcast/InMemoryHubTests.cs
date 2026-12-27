@@ -1,7 +1,7 @@
-﻿using Orchestra.Component.Mercure;
-using Orchestra.Contracts.Mercure;
+﻿using Orchestra.Component.Broadcast;
+using Orchestra.Contracts.Broadcast;
 
-namespace Orchestra.Tests.Component.Mercure;
+namespace Orchestra.Tests.Component.Broadcast;
 
 public sealed class InMemoryHubTests
 {

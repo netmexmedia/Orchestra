@@ -10,7 +10,7 @@ Contracts  <──  Component  <──  Bridge  <──  Bundle
 1. `src/Contracts/` (19 Projects)
    Pure interfaces, records, and attributes (`IHttpKernel`, `IEventDispatcher`, `IMessageBus`, `IUser`, `ISerializer`, `IValidator`, etc.) with **zero external or implementation dependencies**.
 2. `src/Component/` (22 Projects)
-   Standalone, reusable libraries (`HttpFoundation`, `Routing`, `HttpKernel`, `DependencyInjection`, `Config`, `Security`, `Serializer`, `Validator`, `Translation`, `AssetMapper`, `EventDispatcher`, `ExpressionLanguage`, `Console`, `Messenger`, `Scheduler`, `Mailer`, `Notifier`, `Lock`, `Mercure`, `Webhook`, `Workflow`, `Clock`). Components depend only on `Contracts` (and minimal sibling contracts), never on bundles or ASP.NET Core hosting.
+   Standalone, reusable libraries (`HttpFoundation`, `Routing`, `HttpKernel`, `DependencyInjection`, `Config`, `Security`, `Serializer`, `Validator`, `Translation`, `AssetMapper`, `EventDispatcher`, `ExpressionLanguage`, `Console`, `Messenger`, `Scheduler`, `Mailer`, `Notifier`, `Lock`, `Broadcast`, `Webhook`, `Workflow`, `Clock`). Components depend only on `Contracts` (and minimal sibling contracts), never on bundles or ASP.NET Core hosting.
 3. `src/Bridge/` (3 Projects)
    Adapters connecting Orchestra components to external ecosystems:
     * `Orchestra.Bridge.EntityFrameworkCore` : EF Core `OrchestraEntityManager`, `[Entity]`/`[Column]`/`[MapEntity]` mapping, migrations, and fixtures.

@@ -1,7 +1,7 @@
 ﻿using Orchestra.Component.AssetMapper.Controller;
+using Orchestra.Component.Broadcast;
 using Orchestra.Component.Config.Definition;
 using Orchestra.Component.DependencyInjection;
-using Orchestra.Component.Mercure;
 using Orchestra.Component.Webhook.Controller;
 
 namespace Orchestra.Bundle.FrameworkBundle.DependencyInjection;

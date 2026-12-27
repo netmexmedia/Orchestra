@@ -1,4 +1,4 @@
-﻿namespace Orchestra.Contracts.Mercure;
+﻿namespace Orchestra.Contracts.Broadcast;
 
 public record Update(
     IReadOnlyList<string> Topics,
