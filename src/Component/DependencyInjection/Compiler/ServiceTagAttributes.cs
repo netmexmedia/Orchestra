@@ -10,4 +10,6 @@ public static class ServiceTagAttributes
     public const string Message = "message";
     public const string Async = "async";
     public const string Interval = "interval";
+    public const string Key = "key";
+    public const string Index = "index";
 }
