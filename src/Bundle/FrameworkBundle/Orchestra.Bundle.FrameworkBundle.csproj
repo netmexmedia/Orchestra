@@ -19,7 +19,7 @@
     <ProjectReference Include="..\..\Component\Workflow\Orchestra.Component.Workflow.csproj" />
     <ProjectReference Include="..\..\Component\Lock\Orchestra.Component.Lock.csproj" />
     <ProjectReference Include="..\..\Component\Notifier\Orchestra.Component.Notifier.csproj" />
-    <ProjectReference Include="..\..\Component\Mercure\Orchestra.Component.Mercure.csproj" />
+    <ProjectReference Include="..\..\Component\Broadcast\Orchestra.Component.Broadcast.csproj" />
     <ProjectReference Include="..\..\Component\ExpressionLanguage\Orchestra.Component.ExpressionLanguage.csproj" />
     <ProjectReference Include="..\..\Component\Clock\Orchestra.Component.Clock.csproj" />
     <ProjectReference Include="..\..\Component\Webhook\Orchestra.Component.Webhook.csproj" />
