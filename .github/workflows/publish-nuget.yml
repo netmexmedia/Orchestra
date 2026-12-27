@@ -8,6 +8,10 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
 
@@ -15,6 +19,12 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+
+      - name: NuGet Login (Trusted Publishing)
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: 'Zany101'
 
       - name: Restore & Test
         run: |
@@ -27,4 +37,4 @@ jobs:
           dotnet pack Orchestra.Template/Orchestra.Template.csproj -c Release -o ./artifacts/nupkgs
 
       - name: Push to NuGet.org
-        run: dotnet nuget push "./artifacts/nupkgs/*.nupkg" --api-key ${{ secrets.NUGET_API_KEY }} --source https://nuget.org --skip-duplicate
+        run: dotnet nuget push "./artifacts/nupkgs/*.nupkg" --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://nuget.org --skip-duplicate
