@@ -7,10 +7,13 @@ namespace Orchestra.Component.Config.Loader;
 
 public sealed class AppDomainTypeResolver : ITypeResolver
 {
-    private static readonly ConcurrentDictionary<string, byte> AttemptedAssemblies = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, Lazy<Assembly?>> LoadedAssemblies = new(StringComparer.OrdinalIgnoreCase);
 
     public Type? Resolve(string fullTypeName)
     {
+        if (string.IsNullOrWhiteSpace(fullTypeName))
+            return null;
+
         EnsureOrchestraAssembliesLoaded();
 
         return AppDomain.CurrentDomain.GetAssemblies()
@@ -40,18 +43,23 @@ public sealed class AppDomainTypeResolver : ITypeResolver
 
         foreach (var name in candidates)
         {
-            if (!AttemptedAssemblies.TryAdd(name, 0))
-                continue;
+            var lazy = LoadedAssemblies.GetOrAdd(
+                name,
+                static assemblyName => new Lazy<Assembly?>(() =>
+                {
+                    try
+                    {
+                        return AppDomain.CurrentDomain.GetAssemblies()
+                                   .FirstOrDefault(a => string.Equals(a.GetName().Name, assemblyName, StringComparison.OrdinalIgnoreCase))
+                               ?? Assembly.Load(new AssemblyName(assemblyName));
+                    }
+                    catch
+                    {
+                        return null;
+                    }
+                }));
 
-            try
-            {
-                if (!AppDomain.CurrentDomain.GetAssemblies().Any(a => a.GetName().Name == name))
-                    Assembly.Load(new AssemblyName(name));
-            }
-            catch
-            {
-                // Ignore any unavailable assembly
-            }
+            _ = lazy.Value;
         }
     }
 }

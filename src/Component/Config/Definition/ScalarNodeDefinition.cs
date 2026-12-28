@@ -19,7 +19,8 @@ public class ScalarNodeDefinition(string name, NodeDefinition? parent = null) : 
             value = Default;
         }
 
-        value = ResolveScalarEnv(value);
+        value = ApplySpecialValueReplacements(value);
+        value = ResolveScalarEnvString(value);
 
         if (value is IDictionary<string, object?> || value is IList<object?>)
             throw new InvalidConfigurationException(path, $"Expected scalar value, got {value.GetType().Name}.");

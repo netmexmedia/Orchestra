@@ -33,7 +33,8 @@ public class IntegerNodeDefinition(string name, NodeDefinition? parent = null) :
             value = Default;
         }
 
-        value = ResolveScalarEnv(value);
+        value = ApplySpecialValueReplacements(value);
+        value = ResolveScalarEnvString(value);
 
         if (value is null)
         {

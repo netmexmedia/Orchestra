@@ -19,8 +19,10 @@ public class VariableNodeDefinition(string name, NodeDefinition? parent = null) 
             value = Default;
         }
 
+        value = ApplySpecialValueReplacements(value);
+
         if (value is string)
-            value = ResolveScalarEnv(value);
+            value = ResolveTypedEnv(value);
 
         if (NotEmpty && value is null)
             throw new InvalidConfigurationException(path, $"The path \"{path}\" cannot contain an empty value.");

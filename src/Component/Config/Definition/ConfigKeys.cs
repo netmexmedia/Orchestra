@@ -12,6 +12,10 @@ public static class ConfigKeys
     public const string EmbeddedConfigSegment = ".Resources.config.";
     public const string AllEnvironments = "all";
 
+    public const string ImportsSection = "imports";
+    public const string ImportResource = "resource";
+    public const string ImportIgnoreErrors = "ignore_errors";
+
     public const string ParametersSection = "parameters";
     public const string ServicesSection = "services";
 
@@ -24,6 +28,7 @@ public static class ConfigKeys
 
     public const string EnvPlaceholderPrefix = "%env(";
     public const string EnvPlaceholderSuffix = ")%";
+    public const string EnvDefaultPrefix = "default:";
     public const char AliasPrefix = '@';
     public const char ParameterWrapper = '%';
 
