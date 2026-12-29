@@ -1,6 +1,4 @@
-﻿using Orchestra.Contracts.EventDispatcher;
-
-namespace Orchestra.Component.EventDispatcher;
+﻿namespace Orchestra.Contracts.EventDispatcher;
 
 public abstract class Event : IStoppableEvent
 {

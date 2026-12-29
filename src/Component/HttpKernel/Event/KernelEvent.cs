@@ -3,7 +3,7 @@ using Orchestra.Contracts.HttpKernel;
 
 namespace Orchestra.Component.HttpKernel.Event;
 
-public abstract class KernelEvent(Request request, HttpRequestType requestType = HttpRequestType.MainRequest) : EventDispatcher.Event
+public abstract class KernelEvent(Request request, HttpRequestType requestType = HttpRequestType.MainRequest) : Contracts.EventDispatcher.Event
 {
     public Request Request { get; } = request;
     public HttpRequestType RequestType { get; } = requestType;
