@@ -40,6 +40,9 @@
   <Folder Name="/src/Component/Broadcast/">
     <Project Path="src/Component/Broadcast/Orchestra.Component.Broadcast.csproj" />
   </Folder>
+  <Folder Name="/src/Component/Cache/">
+    <Project Path="src/Component/Orchestra.Component.Cache/Orchestra.Component.Cache.csproj" />
+  </Folder>
   <Folder Name="/src/Component/Clock/">
     <Project Path="src/Component/Clock/Orchestra.Component.Clock.csproj" />
   </Folder>
@@ -106,6 +109,9 @@
   </Folder>
   <Folder Name="/src/Contracts/Broadcast/">
     <Project Path="src/Contracts/Broadcast/Orchestra.Contracts.Broadcast.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/Cache/">
+    <Project Path="src/Contracts/Orchestra.Contracts.Cache/Orchestra.Contracts.Cache.csproj" />
   </Folder>
   <Folder Name="/src/Contracts/Clock/">
     <Project Path="src/Contracts/Clock/Orchestra.Contracts.Clock.csproj" />

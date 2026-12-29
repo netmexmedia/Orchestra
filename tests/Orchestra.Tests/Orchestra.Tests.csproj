@@ -26,6 +26,7 @@
     <ProjectReference Include="..\..\src\Bundle\MessengerBundle\Orchestra.Bundle.MessengerBundle.csproj" />
     <ProjectReference Include="..\..\src\Bundle\WebProfilerBundle\Orchestra.Bundle.WebProfilerBundle.csproj" />
     <ProjectReference Include="..\..\src\Bundle\MakerBundle\Orchestra.Bundle.MakerBundle.csproj" />
+    <ProjectReference Include="..\..\src\Component\Orchestra.Component.Cache\Orchestra.Component.Cache.csproj" />
     <ProjectReference Include="..\..\src\Contracts\Broadcast\Orchestra.Contracts.Broadcast.csproj" />
   </ItemGroup>
 
