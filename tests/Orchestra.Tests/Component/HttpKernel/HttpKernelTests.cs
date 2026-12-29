@@ -7,10 +7,10 @@ using Orchestra.Component.HttpKernel.Controller.ArgumentResolver;
 using Orchestra.Component.HttpKernel.Event;
 using Orchestra.Component.HttpKernel.EventListener;
 using Orchestra.Component.HttpKernel.Exception;
-using Orchestra.Component.Routing.Attribute;
 using Orchestra.Component.Routing.Loader;
 using Orchestra.Component.Routing.Matcher;
 using Orchestra.Contracts.HttpKernel;
+using Orchestra.Contracts.Routing.Attribute;
 using Orchestra.Contracts.Validator;
 using Xunit;
 
