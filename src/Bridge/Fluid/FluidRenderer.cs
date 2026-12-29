@@ -4,7 +4,7 @@ using Fluid;
 using Fluid.Values;
 using Orchestra.Bridge.Fluid.Exception;
 using Orchestra.Bridge.Fluid.FileProvider;
-using Orchestra.Component.HttpKernel;
+using Orchestra.Component.HttpFoundation;
 using Orchestra.Component.Routing.Generator;
 using Orchestra.Component.Security.Core;
 using Orchestra.Contracts.AssetMapper;

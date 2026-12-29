@@ -6,7 +6,6 @@ using Orchestra.Component.Routing.Generator;
 using Orchestra.Component.Security.Core;
 using Orchestra.Component.Security.Csrf;
 using Orchestra.Component.Security.User;
-using RequestStack = Orchestra.Component.HttpKernel.RequestStack;
 using Xunit;
 
 namespace Orchestra.Tests.Bridge.Fluid;

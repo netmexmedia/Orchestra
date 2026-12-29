@@ -10,7 +10,6 @@ using Orchestra.Component.Security.Exception;
 using Orchestra.Component.Security.Hasher;
 using Orchestra.Component.Security.User;
 using Orchestra.Contracts.Security;
-using RequestStack = Orchestra.Component.HttpKernel.RequestStack;
 using Xunit;
 
 namespace Orchestra.Tests.Component.Security;

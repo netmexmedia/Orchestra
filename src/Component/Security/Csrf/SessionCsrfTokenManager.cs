@@ -1,8 +1,7 @@
 ﻿using System.Security.Cryptography;
 using System.Text;
+using Orchestra.Component.HttpFoundation;
 using Orchestra.Component.HttpFoundation.Session;
-using Orchestra.Component.HttpKernel;
-using Orchestra.Component.Security.Exception;
 using Orchestra.Contracts.Security;
 
 namespace Orchestra.Component.Security.Csrf;

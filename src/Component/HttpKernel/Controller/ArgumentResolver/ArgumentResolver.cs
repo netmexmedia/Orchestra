@@ -6,7 +6,9 @@ namespace Orchestra.Component.HttpKernel.Controller.ArgumentResolver;
 
 public class ArgumentResolver(IEnumerable<IArgumentValueResolver> resolvers)
 {
-    public object?[] GetArguments(Request request, MethodInfo method)
+    private readonly IReadOnlyList<IArgumentValueResolver> _resolvers = resolvers as IReadOnlyList<IArgumentValueResolver> ?? [.. resolvers];
+
+    public object?[] GetArguments(Request request, MethodInfo method, CancellationToken cancellationToken = default)
     {
         var parameters = method.GetParameters();
         var args = new object?[parameters.Length];
@@ -14,7 +16,14 @@ public class ArgumentResolver(IEnumerable<IArgumentValueResolver> resolvers)
         for (var i = 0; i < parameters.Length; i++)
         {
             var param = parameters[i];
-            var resolver = resolvers.FirstOrDefault(r => r.Supports(request, param));
+
+            if (param.ParameterType == typeof(CancellationToken))
+            {
+                args[i] = cancellationToken;
+                continue;
+            }
+
+            var resolver = _resolvers.FirstOrDefault(r => r.Supports(request, param));
 
             if (resolver is not null)
             {
@@ -23,6 +32,10 @@ public class ArgumentResolver(IEnumerable<IArgumentValueResolver> resolvers)
             else if (param.HasDefaultValue)
             {
                 args[i] = param.DefaultValue;
+            }
+            else if (ParameterNullabilityHelper.AllowsNull(param))
+            {
+                args[i] = null;
             }
             else
             {
