@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Contracts\Serializer\Orchestra.Contracts.Serializer.csproj" />
+    <ProjectReference Include="..\..\Contracts\Service\Orchestra.Contracts.Service.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
