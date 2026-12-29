@@ -1,9 +1,6 @@
 ﻿namespace Orchestra.Component.Console.Exception;
 
-public class InvalidCommandException : InvalidOperationException, IConsoleException
+public class InvalidCommandException : LogicException
 {
-    public InvalidCommandException(string message)
-        : base(message)
-    {
-    }
+    public InvalidCommandException(string message) : base(message) { }
 }

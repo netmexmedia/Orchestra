@@ -1,60 +1,105 @@
-﻿using Orchestra.Component.Console.Exception;
+﻿namespace Orchestra.Component.Console.Input;
 
-namespace Orchestra.Component.Console.Input;
-
-public class ConsoleInput
+public class ConsoleInput : ArgvInput
 {
-    private readonly Dictionary<string, string?> _namedArguments = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _flags = new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<string> _positionalArgs = [];
+    public IReadOnlyList<string> RawArguments => RawTokens;
 
-    public IReadOnlyList<string> RawArguments { get; }
-
-    public ConsoleInput(string[] args, IReadOnlyList<ArgumentDefinition>? definitions = null, IReadOnlyList<OptionDefinition>? optionDefs = null)
+    public ConsoleInput(
+        string[] args,
+        IReadOnlyList<ArgumentDefinition>? definitions = null,
+        IReadOnlyList<OptionDefinition>? optionDefs = null)
+        : base(args, definitions is null && optionDefs is null ? null : BuildDefinition(definitions, optionDefs))
     {
-        RawArguments = args;
+        if (definitions is not null || optionDefs is not null)
+            Validate();
+    }
 
-        foreach (var arg in args)
-        {
-            if (arg.StartsWith(ConsoleConstants.LongOptionPrefix, StringComparison.Ordinal))
-            {
-                _flags.Add(arg[ConsoleConstants.LongOptionPrefix.Length..]);
-            }
-            else if (arg.StartsWith(ConsoleConstants.ShortOptionPrefix) && arg.Length == 2)
-            {
-                var shortFlag = arg[1..];
-                _flags.Add(shortFlag);
-                var matchedOpt = optionDefs?.FirstOrDefault(o => string.Equals(o.Shortcut, shortFlag, StringComparison.Ordinal));
-                if (matchedOpt is not null)
-                    _flags.Add(matchedOpt.Name);
-            }
-            else
-            {
-                _positionalArgs.Add(arg);
-            }
-        }
-
-        if (definitions is not null)
-        {
-            for (var i = 0; i < definitions.Count; i++)
-            {
-                var def = definitions[i];
-                var val = i < _positionalArgs.Count ? _positionalArgs[i] : def.DefaultValue;
-                if (def.Required && string.IsNullOrWhiteSpace(val))
-                    throw new MissingInputException(def.Name);
-
-                _namedArguments[def.Name] = val;
-            }
-        }
+    public ConsoleInput(string[] args, InputDefinition definition)
+        : base(args, definition)
+    {
+        Validate();
     }
 
     public string? GetArgument(string name, string? defaultValue = null)
-        => _namedArguments.TryGetValue(name, out var val) && val is not null ? val : defaultValue;
+    {
+        if (!base.HasArgument(name))
+            return defaultValue;
+
+        var val = base.GetArgument(name);
+        return val is not null ? val.ToString() : defaultValue;
+    }
 
     public string? GetArgument(int index, string? defaultValue = null)
-        => index >= 0 && index < _positionalArgs.Count ? _positionalArgs[index] : defaultValue;
+    {
+        var nonOptionArgs = RawTokens
+            .TakeWhile(t => t != "--")
+            .Where(t => !t.StartsWith('-'))
+            .Concat(RawTokens.SkipWhile(t => t != "--").Skip(1))
+            .ToList();
 
-    public bool GetOption(string name) => _flags.Contains(name);
+        return index >= 0 && index < nonOptionArgs.Count ? nonOptionArgs[index] : defaultValue;
+    }
 
-    public bool HasOption(string optionName) => _flags.Contains(optionName);
+    public IReadOnlyList<string> GetArrayArgument(string name)
+        => base.GetArgument(name) as IReadOnlyList<string> ?? [];
+
+    public new bool GetOption(string name)
+    {
+        if (!base.HasOption(name))
+            return false;
+
+        var val = base.GetOption(name);
+        return val is true || (val is string s && !string.IsNullOrEmpty(s) && !string.Equals(s, "false", StringComparison.OrdinalIgnoreCase));
+    }
+
+    public string? GetOptionValue(string name, string? defaultValue = null)
+    {
+        if (!base.HasOption(name))
+            return defaultValue;
+
+        var val = base.GetOption(name);
+        return val is bool ? defaultValue : val?.ToString() ?? defaultValue;
+    }
+
+    public IReadOnlyList<string> GetArrayOption(string name)
+        => base.GetOption(name) as IReadOnlyList<string> ?? [];
+
+    public new bool HasOption(string optionName)
+        => base.HasOption(optionName) && GetOption(optionName);
+
+    public bool IsOptionDefined(string optionName)
+        => base.HasOption(optionName);
+
+    private static InputDefinition BuildDefinition(
+        IReadOnlyList<ArgumentDefinition>? definitions,
+        IReadOnlyList<OptionDefinition>? optionDefs)
+    {
+        var def = new InputDefinition();
+        if (definitions is not null)
+        {
+            foreach (var arg in definitions)
+            {
+                def.AddArgument(new InputArgument(
+                    arg.Name,
+                    arg.Required ? InputArgumentMode.Required : InputArgumentMode.Optional,
+                    arg.Description,
+                    arg.DefaultValue));
+            }
+        }
+
+        if (optionDefs is not null)
+        {
+            foreach (var opt in optionDefs)
+            {
+                def.AddOption(new InputOption(
+                    opt.Name,
+                    opt.Shortcut,
+                    opt.Mode,
+                    opt.Description,
+                    opt.DefaultValue));
+            }
+        }
+
+        return def;
+    }
 }

@@ -119,6 +119,9 @@
   <Folder Name="/src/Contracts/Config/">
     <Project Path="src/Contracts/Config/Orchestra.Contracts.Config.csproj" />
   </Folder>
+  <Folder Name="/src/Contracts/Console/">
+    <Project Path="src/Contracts/Orchestra.Contracts.Console/Orchestra.Contracts.Console.csproj" />
+  </Folder>
   <Folder Name="/src/Contracts/EventDispatcher/">
     <Project Path="src/Contracts/EventDispatcher/Orchestra.Contracts.EventDispatcher.csproj" />
   </Folder>
