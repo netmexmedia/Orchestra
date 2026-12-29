@@ -12,5 +12,5 @@ public static class ExpressionOperators
 
     public static readonly string[] OrOperators = [" or ", " || "];
     public static readonly string[] AndOperators = [" and ", " && "];
-    public static readonly string[] ComparisonOperators = ["==", "!=", ">=", "<=", ">", "<"];
+    public static readonly string[] ComparisonOperators = ["===", "!==", "==", "!=", ">=", "<=", ">", "<"];
 }

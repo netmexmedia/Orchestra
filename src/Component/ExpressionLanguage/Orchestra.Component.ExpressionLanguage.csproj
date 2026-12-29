@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="..\..\Contracts\Cache\Orchestra.Contracts.Cache\Orchestra.Contracts.Cache.csproj" />
     <ProjectReference Include="..\..\Contracts\ExpressionLanguage\Orchestra.Contracts.ExpressionLanguage.csproj" />
   </ItemGroup>
 
