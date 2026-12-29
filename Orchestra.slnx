@@ -111,7 +111,7 @@
     <Project Path="src/Contracts/Broadcast/Orchestra.Contracts.Broadcast.csproj" />
   </Folder>
   <Folder Name="/src/Contracts/Cache/">
-    <Project Path="src/Contracts/Orchestra.Contracts.Cache/Orchestra.Contracts.Cache.csproj" />
+    <Project Path="src/Contracts/Cache/Orchestra.Contracts.Cache/Orchestra.Contracts.Cache.csproj" />
   </Folder>
   <Folder Name="/src/Contracts/Clock/">
     <Project Path="src/Contracts/Clock/Orchestra.Contracts.Clock.csproj" />

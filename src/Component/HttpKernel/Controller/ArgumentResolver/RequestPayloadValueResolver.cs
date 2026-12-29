@@ -3,6 +3,7 @@ using Orchestra.Component.HttpFoundation;
 using Orchestra.Component.HttpKernel.Attribute;
 using Orchestra.Component.HttpKernel.Exception;
 using Orchestra.Contracts.Validator;
+using Orchestra.Contracts.Validator.Exception;
 
 namespace Orchestra.Component.HttpKernel.Controller.ArgumentResolver;
 

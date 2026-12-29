@@ -1,7 +1,7 @@
-﻿namespace Orchestra.Contracts.Validator;
+﻿namespace Orchestra.Contracts.Validator.Exception;
 
 public class ValidationFailedException(IReadOnlyList<ConstraintViolation> violations)
-    : Exception("Validation failed.")
+    : System.Exception("Validation failed.")
 {
     public IReadOnlyList<ConstraintViolation> Violations { get; } = violations;
 }
