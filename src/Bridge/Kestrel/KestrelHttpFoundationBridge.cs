@@ -48,11 +48,11 @@ public static class KestrelHttpFoundationBridge
             PathInfo = httpContext.Request.Path.Value ?? "/",
             ClientIp = httpContext.Connection.RemoteIpAddress?.ToString(),
             Content = bodyContent,
-            Query = new ParameterBag(queryDict),
-            Post = new ParameterBag(postDict),
-            Files = new ParameterBag(fileDict),
-            Cookies = new ParameterBag(cookieDict),
-            Headers = new ParameterBag(headerDict)
+            Query = new InputBag(queryDict),
+            Post = new InputBag(postDict),
+            Files = new FileBag(fileDict),
+            Cookies = new InputBag(cookieDict),
+            Headers = new HeaderBag(headerDict)
         };
     }
 

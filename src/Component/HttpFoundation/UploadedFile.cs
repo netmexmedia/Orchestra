@@ -19,9 +19,23 @@ public class UploadedFile(
     {
         try
         {
-            Directory.CreateDirectory(targetDirectory);
-            var safeName = fileName ?? $"{Guid.NewGuid():N}{ClientOriginalExtension}";
-            var fullPath = Path.Combine(targetDirectory, safeName);
+            var resolvedDir = Path.GetFullPath(targetDirectory);
+            Directory.CreateDirectory(resolvedDir);
+
+            var sanitizedFileName = string.IsNullOrWhiteSpace(fileName)
+                ? $"{Guid.NewGuid():N}{ClientOriginalExtension}"
+                : Path.GetFileName(fileName);
+
+            if (string.IsNullOrWhiteSpace(sanitizedFileName))
+                throw new FileUploadException("The target file name cannot be empty.", ClientOriginalName);
+
+            var fullPath = Path.GetFullPath(Path.Combine(resolvedDir, sanitizedFileName));
+            var dirWithSeparator = resolvedDir.EndsWith(Path.DirectorySeparatorChar)
+                ? resolvedDir
+                : resolvedDir + Path.DirectorySeparatorChar;
+
+            if (!fullPath.StartsWith(dirWithSeparator, StringComparison.Ordinal))
+                throw new FileUploadException($"Invalid target file path \"{fileName}\".", ClientOriginalName);
 
             await using var source = OpenReadStream();
             await using var destination = File.Create(fullPath);
@@ -29,7 +43,7 @@ public class UploadedFile(
 
             return fullPath;
         }
-        catch (System.Exception ex) when (ex is not OperationCanceledException)
+        catch (System.Exception ex) when (ex is not OperationCanceledException and not FileUploadException)
         {
             throw new FileUploadException(
                 $"Could not move uploaded file \"{ClientOriginalName}\" to \"{targetDirectory}\".",

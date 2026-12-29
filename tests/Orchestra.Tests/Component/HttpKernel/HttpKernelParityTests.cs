@@ -7,6 +7,7 @@ using Orchestra.Component.HttpKernel.Event;
 using Orchestra.Component.HttpKernel.EventListener;
 using Orchestra.Component.Routing.Loader;
 using Orchestra.Contracts.HttpKernel;
+using RequestStack = Orchestra.Component.HttpKernel.RequestStack;
 using Xunit;
 
 namespace Orchestra.Tests.Component.HttpKernel;

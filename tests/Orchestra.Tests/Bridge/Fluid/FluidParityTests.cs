@@ -1,12 +1,12 @@
 ﻿using Orchestra.Bridge.Fluid;
 using Orchestra.Component.HttpFoundation;
 using Orchestra.Component.HttpFoundation.Session;
-using Orchestra.Component.HttpKernel;
 using Orchestra.Component.Routing;
 using Orchestra.Component.Routing.Generator;
 using Orchestra.Component.Security.Core;
 using Orchestra.Component.Security.Csrf;
 using Orchestra.Component.Security.User;
+using RequestStack = Orchestra.Component.HttpKernel.RequestStack;
 using Xunit;
 
 namespace Orchestra.Tests.Bridge.Fluid;

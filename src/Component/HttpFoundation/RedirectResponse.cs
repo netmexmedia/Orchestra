@@ -7,7 +7,7 @@ public class RedirectResponse : Response
     public string TargetUrl { get; }
 
     public RedirectResponse(string url, int statusCode = HttpStatusCodes.Found)
-        : base(string.Empty, statusCode, new Dictionary<string, object?> { [HttpHeaders.Location] = ValidateUrl(url) })
+        : base(string.Empty, ValidateStatusCode(statusCode), new Dictionary<string, object?> { [HttpHeaders.Location] = ValidateUrl(url) })
     {
         TargetUrl = url;
     }
@@ -18,5 +18,13 @@ public class RedirectResponse : Response
             throw new InvalidRedirectException("Cannot redirect to an empty URL.");
 
         return url;
+    }
+
+    private static int ValidateStatusCode(int statusCode)
+    {
+        if (statusCode is < 300 or >= 400)
+            throw new InvalidRedirectException($"The HTTP status code \"{statusCode}\" is not a valid redirect status.");
+
+        return statusCode;
     }
 }
