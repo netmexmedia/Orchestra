@@ -198,7 +198,7 @@ public class ValidatorTests
     public void RecursiveValidator_SupportsValidationGroups_And_GroupSequenceShortCircuiting()
     {
         var validator = Validation.CreateValidator();
-        var profile = new GroupedProfileDto { Name = "", Bio = "" };
+        var profile = new GroupedProfileDto { Name = "", Bio = "   " };
 
         var defaultViolations = validator.Validate(profile);
         Assert.Single(defaultViolations);

@@ -41,7 +41,7 @@
     <Project Path="src/Component/Broadcast/Orchestra.Component.Broadcast.csproj" />
   </Folder>
   <Folder Name="/src/Component/Cache/">
-    <Project Path="src/Component/Orchestra.Component.Cache/Orchestra.Component.Cache.csproj" />
+    <Project Path="src/Component/Cache/Orchestra.Component.Cache/Orchestra.Component.Cache.csproj" />
   </Folder>
   <Folder Name="/src/Component/Clock/">
     <Project Path="src/Component/Clock/Orchestra.Component.Clock.csproj" />
