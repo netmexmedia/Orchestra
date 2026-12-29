@@ -6,7 +6,6 @@ using Orchestra.Component.HttpKernel.Controller;
 using Orchestra.Component.HttpKernel.Controller.ArgumentResolver;
 using Orchestra.Component.HttpKernel.Event;
 using Orchestra.Component.HttpKernel.Exception;
-using Orchestra.Component.Routing.Exception;
 using Orchestra.Contracts.HttpKernel;
 
 namespace Orchestra.Component.HttpKernel;

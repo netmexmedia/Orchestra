@@ -1,7 +1,7 @@
 ﻿using Orchestra.Component.HttpFoundation;
 using Orchestra.Component.Routing.Attribute;
-using Orchestra.Component.Routing.Exception;
 using Orchestra.Contracts.AssetMapper;
+using Orchestra.Contracts.Routing.Exception;
 using Orchestra.Contracts.Service;
 
 namespace Orchestra.Component.AssetMapper.Controller;

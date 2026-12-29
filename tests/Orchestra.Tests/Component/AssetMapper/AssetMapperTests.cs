@@ -2,7 +2,7 @@
 using Orchestra.Component.AssetMapper.Controller;
 using Orchestra.Component.AssetMapper.Exception;
 using Orchestra.Component.HttpFoundation;
-using Orchestra.Component.Routing.Exception;
+using Orchestra.Contracts.Routing.Exception;
 using Xunit;
 
 namespace Orchestra.Tests.Component.AssetMapper;

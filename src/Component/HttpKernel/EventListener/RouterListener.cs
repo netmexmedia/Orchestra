@@ -1,8 +1,8 @@
 ﻿using Orchestra.Component.EventDispatcher;
 using Orchestra.Component.HttpKernel.Event;
 using Orchestra.Component.HttpKernel.Exception;
-using Orchestra.Component.Routing.Exception;
 using Orchestra.Component.Routing.Matcher;
+using Orchestra.Contracts.Routing.Exception;
 
 namespace Orchestra.Component.HttpKernel.EventListener;
 

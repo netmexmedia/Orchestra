@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Contracts\Config\Orchestra.Contracts.Config.csproj" />
+    <ProjectReference Include="..\..\Contracts\Routing\Orchestra.Contracts.Routing\Orchestra.Contracts.Routing.csproj" />
   </ItemGroup>
 
 </Project>

@@ -2,7 +2,7 @@
 using Orchestra.Component.HttpFoundation;
 using Orchestra.Component.HttpKernel.Event;
 using Orchestra.Component.HttpKernel.Exception;
-using Orchestra.Component.Routing.Exception;
+using Orchestra.Contracts.Routing.Exception;
 using Orchestra.Contracts.Security;
 using Orchestra.Contracts.Validator;
 

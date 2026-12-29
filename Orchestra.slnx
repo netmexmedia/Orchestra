@@ -134,6 +134,9 @@
   <Folder Name="/src/Contracts/Notifier/">
     <Project Path="src/Contracts/Notifier/Orchestra.Contracts.Notifier.csproj" />
   </Folder>
+  <Folder Name="/src/Contracts/Routing/">
+    <Project Path="src/Contracts/Routing/Orchestra.Contracts.Routing/Orchestra.Contracts.Routing.csproj" />
+  </Folder>
   <Folder Name="/src/Contracts/Scheduler/">
     <Project Path="src/Contracts/Scheduler/Orchestra.Contracts.Scheduler.csproj" />
   </Folder>
