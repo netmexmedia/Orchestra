@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Contracts\Messenger\Orchestra.Contracts.Messenger.csproj" />
     <ProjectReference Include="..\..\Contracts\Service\Orchestra.Contracts.Service.csproj" />
+    <ProjectReference Include="..\..\Contracts\Validator\Orchestra.Contracts.Validator.csproj" />
     <ProjectReference Include="..\Console\Orchestra.Component.Console.csproj" />
   </ItemGroup>
 

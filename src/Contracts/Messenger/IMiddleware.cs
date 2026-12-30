@@ -1,4 +1,6 @@
-﻿namespace Orchestra.Contracts.Messenger;
+﻿using Orchestra.Contracts.Messenger.Stamp;
+
+namespace Orchestra.Contracts.Messenger;
 
 public interface IMiddleware
 {

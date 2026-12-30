@@ -7,9 +7,12 @@ public sealed record ErrorDetailsStamp(
     DateTimeOffset FailedAt) : IStamp
 {
     public static ErrorDetailsStamp FromException(Exception exception)
-        => new(
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return new ErrorDetailsStamp(
             exception.GetType().FullName ?? exception.GetType().Name,
             exception.Message,
             exception.StackTrace,
             DateTimeOffset.UtcNow);
+    }
 }
