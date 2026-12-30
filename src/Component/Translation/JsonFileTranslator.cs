@@ -1,44 +1,75 @@
 ﻿using System.Collections.Concurrent;
-using System.Text.Json;
-using Orchestra.Component.Translation.Exception;
+using Orchestra.Component.Translation.Formatter;
+using Orchestra.Component.Translation.Loader;
+using Orchestra.Contracts.Service;
 using Orchestra.Contracts.Translation;
 
 namespace Orchestra.Component.Translation;
 
-public class JsonFileTranslator(
-    string translationsDirectory,
-    string defaultLocale = TranslationConstants.DefaultLocale) : ITranslator
+public class JsonFileTranslator : ITranslator, ITranslatorBag, ILocaleAware, IResettable
 {
-    private readonly ConcurrentDictionary<string, Dictionary<string, string>> _catalogs = new(StringComparer.OrdinalIgnoreCase);
-    private readonly string _defaultLocale = defaultLocale;
+    private readonly ConcurrentDictionary<string, Lazy<IMessageCatalogue>> _catalogs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly JsonFileLoader _loader = new();
+    private readonly IMessageFormatter _formatter;
+    private readonly string _translationsDirectory;
+    private readonly string _defaultLocale;
+    private string _locale;
 
-    public string Locale { get; set; } = defaultLocale;
+    public string Locale
+    {
+        get => _locale;
+        set
+        {
+            LocaleValidator.AssertValidLocale(value);
+            _locale = value;
+        }
+    }
+
+    public JsonFileTranslator(
+        string translationsDirectory,
+        string defaultLocale = TranslationConstants.DefaultLocale,
+        IMessageFormatter? formatter = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(translationsDirectory);
+        LocaleValidator.AssertValidLocale(defaultLocale);
+
+        _translationsDirectory = translationsDirectory;
+        _defaultLocale = defaultLocale;
+        _locale = defaultLocale;
+        _formatter = formatter ?? new MessageFormatter();
+    }
 
     public void ClearCache() => _catalogs.Clear();
 
-    public string Trans(string id, IDictionary<string, object?>? parameters = null, string? domain = null, string? locale = null)
+    public void Reset() => _locale = _defaultLocale;
+
+    public string Trans(
+        string id,
+        IDictionary<string, object?>? parameters = null,
+        string? domain = null,
+        string? locale = null)
     {
+        ArgumentNullException.ThrowIfNull(id);
+
         var activeDomain = string.IsNullOrWhiteSpace(domain) ? TranslationConstants.DefaultDomain : domain;
-        var activeLocale = string.IsNullOrWhiteSpace(locale) ? Locale : locale;
+        LocaleValidator.AssertSafeDomain(activeDomain);
+
+        var activeLocale = string.IsNullOrWhiteSpace(locale) ? _locale : locale;
+        LocaleValidator.AssertValidLocale(activeLocale);
 
         var message = LookupWithFallback(activeDomain, activeLocale, id) ?? id;
-
-        if (parameters is not null)
-        {
-            foreach (var (key, value) in parameters)
-            {
-                var token = key.Length > 2 &&
-                            key.StartsWith(TranslationConstants.ParameterWrapper) &&
-                            key.EndsWith(TranslationConstants.ParameterWrapper)
-                    ? key
-                    : $"{TranslationConstants.ParameterWrapper}{key}{TranslationConstants.ParameterWrapper}";
-
-                message = message.Replace(token, value?.ToString() ?? string.Empty, StringComparison.Ordinal);
-            }
-        }
-
-        return message;
+        return _formatter.Format(message, activeLocale, parameters);
     }
+
+    public IMessageCatalogue GetCatalogue(string? locale = null)
+    {
+        var activeLocale = string.IsNullOrWhiteSpace(locale) ? _locale : locale;
+        LocaleValidator.AssertValidLocale(activeLocale);
+        return GetOrLoadDomainCatalogue(TranslationConstants.DefaultDomain, activeLocale);
+    }
+
+    public IReadOnlyList<IMessageCatalogue> GetCatalogues()
+        => _catalogs.Values.Where(l => l.IsValueCreated).Select(l => l.Value).ToArray();
 
     private string? LookupWithFallback(string domain, string locale, string id)
     {
@@ -63,51 +94,47 @@ public class JsonFileTranslator(
 
     private string? Lookup(string domain, string locale, string id)
     {
-        var cacheKey = $"{domain}.{locale}";
-        var catalog = _catalogs.GetOrAdd(cacheKey, _ => LoadCatalog(domain, locale));
-        return catalog.GetValueOrDefault(id);
+        var catalogue = GetOrLoadDomainCatalogue(domain, locale);
+        return catalogue.Defines(id, domain) ? catalogue.Get(id, domain) : null;
     }
 
-    private Dictionary<string, string> LoadCatalog(string domain, string locale)
+    private IMessageCatalogue GetOrLoadDomainCatalogue(string domain, string locale)
     {
-        var filePath = Path.Combine(translationsDirectory, string.Format(TranslationConstants.CatalogFilePattern, domain, locale));
-        if (!File.Exists(filePath))
-            return new Dictionary<string, string>(StringComparer.Ordinal);
+        var cacheKey = $"{domain}.{locale}";
+        var lazy = _catalogs.GetOrAdd(
+            cacheKey,
+            _ => new Lazy<IMessageCatalogue>(
+                () => LoadCatalog(domain, locale),
+                LazyThreadSafetyMode.ExecutionAndPublication));
 
         try
         {
-            var json = File.ReadAllText(filePath);
-            using var doc = JsonDocument.Parse(json);
-            var catalog = new Dictionary<string, string>(StringComparer.Ordinal);
-            FlattenElement(doc.RootElement, prefix: null, catalog);
-            return catalog;
+            return lazy.Value;
         }
-        catch (JsonException ex)
+        catch
         {
-            throw new InvalidResourceException(filePath, $"Invalid JSON translation catalog \"{filePath}\": {ex.Message}", ex);
+            // Evict faulted Lazy<T> so transient I/O errors are not permanently cached
+            _catalogs.TryRemove(KeyValuePair.Create(cacheKey, lazy));
+            throw;
         }
     }
 
-    private static void FlattenElement(JsonElement element, string? prefix, Dictionary<string, string> target)
+    private IMessageCatalogue LoadCatalog(string domain, string locale)
     {
-        if (element.ValueKind != JsonValueKind.Object)
-            return;
+        var fileName = string.Format(TranslationConstants.CatalogFilePattern, domain, locale);
+        var filePath = Path.Combine(_translationsDirectory, fileName);
 
-        foreach (var prop in element.EnumerateObject())
+        // Ensure resolved path remains strictly inside _translationsDirectory
+        var fullRoot = Path.GetFullPath(_translationsDirectory);
+        var fullTarget = Path.GetFullPath(filePath);
+        if (!fullTarget.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
         {
-            var fullKey = string.IsNullOrEmpty(prefix) ? prop.Name : $"{prefix}.{prop.Name}";
-            if (prop.Value.ValueKind == JsonValueKind.Object)
-            {
-                FlattenElement(prop.Value, fullKey, target);
-            }
-            else if (prop.Value.ValueKind == JsonValueKind.String)
-            {
-                target[fullKey] = prop.Value.GetString() ?? string.Empty;
-            }
-            else
-            {
-                target[fullKey] = prop.Value.ToString();
-            }
+            throw new Exception.InvalidArgumentException($"Translation path \"{filePath}\" escapes the configured translations directory.");
         }
+
+        if (!File.Exists(filePath))
+            return new MessageCatalogue(locale);
+
+        return _loader.Load(filePath, locale, domain);
     }
 }
