@@ -1,81 +1,62 @@
 ﻿using System.Collections.Concurrent;
-using System.Net;
-using System.Net.Mail;
-using Orchestra.Component.Mailer.Exception;
+using Orchestra.Component.Mailer.Transport;
+using Orchestra.Contracts.EventDispatcher;
 using Orchestra.Contracts.Mailer;
+using Orchestra.Contracts.Service;
 
 namespace Orchestra.Component.Mailer;
 
-public class DsnMailer(string dsn = MailerConstants.DefaultDsn, Action<string>? logger = null) : IMailer
+public sealed class DsnMailer : IMailer, IResettable
 {
     private readonly ConcurrentQueue<Email> _sentEmails = new();
+    private readonly Lazy<ITransport> _transport;
+    private readonly IEventDispatcher? _eventDispatcher;
+
+    public DsnMailer(
+        string dsn = MailerConstants.DefaultDsn,
+        Action<string>? logger = null,
+        IEventDispatcher? eventDispatcher = null,
+        TimeProvider? timeProvider = null)
+    {
+        _eventDispatcher = eventDispatcher;
+        var effectiveDsn = string.IsNullOrWhiteSpace(dsn) ? MailerConstants.NullSchemePrefix + "default" : dsn;
+        _transport = new Lazy<ITransport>(
+            () => Transport.Transport.FromDsn(effectiveDsn, logger: logger, timeProvider: timeProvider),
+            LazyThreadSafetyMode.ExecutionAndPublication);
+    }
 
     public DsnMailer(string dsn = MailerConstants.DefaultDsn)
-        : this(dsn, null)
+        : this(dsn, null, null, null)
     {
     }
 
     public IReadOnlyList<Email> SentEmails => [.. _sentEmails];
 
-    public async Task SendAsync(Email email, CancellationToken cancellationToken = default)
+    public async Task SendAsync(
+        Email email,
+        Envelope? envelope = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(email);
 
-        if (string.IsNullOrWhiteSpace(dsn) || dsn.StartsWith(MailerConstants.NullSchemePrefix, StringComparison.OrdinalIgnoreCase))
+        var mailer = new Mailer(_transport.Value, _eventDispatcher);
+        await mailer.SendAsync(email, envelope, cancellationToken).ConfigureAwait(false);
+        _sentEmails.Enqueue(email);
+    }
+
+    public void ClearSentEmails()
+    {
+        while (_sentEmails.TryDequeue(out _))
         {
-            _sentEmails.Enqueue(email);
-            return;
         }
+    }
 
-        if (dsn.StartsWith(MailerConstants.LogSchemePrefix, StringComparison.OrdinalIgnoreCase))
+    public void Reset()
+    {
+        ClearSentEmails();
+        if (_transport.IsValueCreated && _transport.Value is IResettable resettable)
         {
-            var entry = $"[Mailer] To: {string.Join(", ", email.ToAddresses)} | Subject: {email.SubjectLine} | Body: {email.TextBody ?? email.HtmlBody}";
-            (logger ?? Console.WriteLine)(entry);
-            _sentEmails.Enqueue(email);
-            return;
-        }
-
-        if (!Uri.TryCreate(dsn, UriKind.Absolute, out var uri) ||
-            (!uri.Scheme.Equals(MailerConstants.SmtpScheme, StringComparison.OrdinalIgnoreCase) &&
-             !uri.Scheme.Equals(MailerConstants.SmtpsScheme, StringComparison.OrdinalIgnoreCase)))
-        {
-            throw new UnsupportedSchemeException(dsn);
-        }
-
-        var port = uri.Port > 0 ? uri.Port : MailerConstants.DefaultSmtpPort;
-        using var client = new SmtpClient(uri.Host, port)
-        {
-            EnableSsl = uri.Scheme.Equals(MailerConstants.SmtpsScheme, StringComparison.OrdinalIgnoreCase) ||
-                        port is MailerConstants.DefaultSmtpPort or MailerConstants.ImplicitTlsSmtpPort
-        };
-
-        if (!string.IsNullOrEmpty(uri.UserInfo))
-        {
-            var parts = uri.UserInfo.Split(':', 2);
-            client.Credentials = new NetworkCredential(
-                Uri.UnescapeDataString(parts[0]),
-                parts.Length > 1 ? Uri.UnescapeDataString(parts[1]) : string.Empty);
-        }
-
-        using var message = new MailMessage
-        {
-            From = new MailAddress(email.FromAddress),
-            Subject = email.SubjectLine,
-            Body = email.HtmlBody ?? email.TextBody ?? string.Empty,
-            IsBodyHtml = email.HtmlBody is not null
-        };
-
-        foreach (var to in email.ToAddresses)
-            message.To.Add(to);
-
-        try
-        {
-            await client.SendMailAsync(message, cancellationToken);
-            _sentEmails.Enqueue(email);
-        }
-        catch (SmtpException ex)
-        {
-            throw new TransportException($"Failed to send email via \"{uri.Host}:{port}\": {ex.Message}", ex);
+            resettable.Reset();
         }
     }
 }

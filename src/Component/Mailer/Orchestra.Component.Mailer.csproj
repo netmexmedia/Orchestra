@@ -1,7 +1,10 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="..\..\Contracts\EventDispatcher\Orchestra.Contracts.EventDispatcher.csproj" />
     <ProjectReference Include="..\..\Contracts\Mailer\Orchestra.Contracts.Mailer.csproj" />
+    <ProjectReference Include="..\..\Contracts\Service\Orchestra.Contracts.Service.csproj" />
+    <ProjectReference Include="..\EventDispatcher\Orchestra.Component.EventDispatcher.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
