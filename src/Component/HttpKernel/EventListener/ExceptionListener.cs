@@ -4,6 +4,7 @@ using Orchestra.Component.HttpKernel.Event;
 using Orchestra.Component.HttpKernel.Exception;
 using Orchestra.Contracts.Routing.Exception;
 using Orchestra.Contracts.Security;
+using Orchestra.Contracts.Security.Exception;
 using Orchestra.Contracts.Validator.Exception;
 
 namespace Orchestra.Component.HttpKernel.EventListener;

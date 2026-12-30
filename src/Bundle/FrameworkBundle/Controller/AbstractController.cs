@@ -8,6 +8,7 @@ using Orchestra.Component.Security.Core;
 using Orchestra.Contracts.HttpKernel;
 using Orchestra.Contracts.Routing.Exception;
 using Orchestra.Contracts.Security;
+using Orchestra.Contracts.Security.Exception;
 
 namespace Orchestra.Bundle.FrameworkBundle.Controller;
 

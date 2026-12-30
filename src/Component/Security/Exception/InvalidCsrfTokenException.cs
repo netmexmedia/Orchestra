@@ -1,4 +1,4 @@
-﻿using Orchestra.Contracts.Security;
+﻿using Orchestra.Contracts.Security.Exception;
 
 namespace Orchestra.Component.Security.Exception;
 

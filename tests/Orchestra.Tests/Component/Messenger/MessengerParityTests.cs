@@ -5,7 +5,6 @@ using Orchestra.Component.Messenger.Retry;
 using Orchestra.Component.Messenger.Transport;
 using Orchestra.Contracts.Messenger;
 using Orchestra.Contracts.Messenger.Stamp;
-using Xunit;
 using MiddlewareNext = Orchestra.Contracts.Messenger.MiddlewareNext;
 
 namespace Orchestra.Tests.Component.Messenger;

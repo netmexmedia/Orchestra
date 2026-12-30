@@ -4,8 +4,11 @@ using Orchestra.Component.HttpFoundation;
 using Orchestra.Component.HttpKernel.Event;
 using Orchestra.Component.Security.Authentication;
 using Orchestra.Component.Security.Core;
+using Orchestra.Component.Security.Event;
 using Orchestra.Component.Security.Exception;
+using Orchestra.Contracts.EventDispatcher;
 using Orchestra.Contracts.Security;
+using Orchestra.Contracts.Security.Exception;
 
 namespace Orchestra.Component.Security.Authorization;
 
@@ -14,9 +17,13 @@ public sealed class FirewallListener(
     SecurityContext securityContext,
     IReadOnlyList<FirewallConfig>? firewalls = null,
     IReadOnlyList<AccessControlRule>? accessControlRules = null,
-    ICsrfTokenManager? csrfTokenManager = null) : IEventSubscriber
+    ICsrfTokenManager? csrfTokenManager = null,
+    IEventDispatcher? eventDispatcher = null,
+    IAuthenticationEntryPoint? entryPoint = null,
+    IAccessDeniedHandler? accessDeniedHandler = null) : IEventSubscriber
 {
     public const string UserAttributeKey = SecurityKeys.UserAttribute;
+    public const string TokenAttributeKey = SecurityKeys.TokenAttribute;
 
     public IEnumerable<EventSubscription> GetSubscribedEvents()
         =>
@@ -26,7 +33,8 @@ public sealed class FirewallListener(
             {
                 OnKernelController((ControllerEvent)evt);
                 return Task.CompletedTask;
-            }, SecurityKeys.FirewallControllerPriority)
+            }, SecurityKeys.FirewallControllerPriority),
+            new EventSubscription(typeof(ExceptionEvent), (evt, ct) => OnKernelExceptionAsync((ExceptionEvent)evt, ct), SecurityKeys.FirewallExceptionPriority)
         ];
 
     public Task OnKernelRequestAsync(RequestEvent @event)
@@ -39,50 +47,86 @@ public sealed class FirewallListener(
 
         var path = @event.Request.PathInfo;
         var matchedFirewall = firewalls?.FirstOrDefault(f => f.Pattern.IsMatch(path));
+        var firewallName = matchedFirewall?.Name ?? "main";
 
         if (matchedFirewall is { SecurityEnabled: false })
             return;
 
-        securityContext.CurrentUser = null;
+        securityContext.Token = null;
+        @event.Request.Attributes.Remove(UserAttributeKey);
+        @event.Request.Attributes.Remove(TokenAttributeKey);
+
+        if (matchedFirewall?.LogoutPath is not null &&
+            string.Equals(path, matchedFirewall.LogoutPath, StringComparison.OrdinalIgnoreCase))
+        {
+            await HandleLogoutAsync(@event, cancellationToken);
+            return;
+        }
 
         foreach (var authenticator in authenticators)
         {
             if (!authenticator.Supports(@event.Request))
                 continue;
 
-            var user = await authenticator.AuthenticateAsync(@event.Request, cancellationToken);
-            if (user is not null)
+            try
             {
-                securityContext.CurrentUser = user;
+                var user = await authenticator.AuthenticateAsync(@event.Request, cancellationToken);
+                var token = authenticator.CreateToken(user, firewallName);
+
+                securityContext.Token = token;
                 @event.Request.Attributes.Set(UserAttributeKey, user);
+                @event.Request.Attributes.Set(TokenAttributeKey, token);
 
                 if (matchedFirewall is not { Stateless: true } && @event.Request.Session is not null)
                 {
+                    if (authenticator is not SessionAuthenticator)
+                        @event.Request.Session.Migrate();
+
                     @event.Request.Session.Set(SecurityKeys.SessionUserId, user.UserIdentifier);
                     @event.Request.Session.Set(SecurityKeys.SessionUser, user);
                 }
 
+                var authResponse = await authenticator.OnAuthenticationSuccessAsync(
+                    @event.Request, token, firewallName, cancellationToken);
+
+                if (eventDispatcher is not null)
+                {
+                    var loginSuccess = new LoginSuccessEvent(authenticator, token, @event.Request, authResponse, firewallName);
+                    await eventDispatcher.DispatchAsync(loginSuccess, cancellationToken);
+                    authResponse = loginSuccess.Response;
+                }
+
+                if (authResponse is not null)
+                {
+                    @event.SetResponse(authResponse);
+                    return;
+                }
+
                 break;
             }
-        }
-
-        if (accessControlRules is not null)
-        {
-            foreach (var rule in accessControlRules)
+            catch (AuthenticationException authEx)
             {
-                if (!rule.PathPattern.IsMatch(path))
-                    continue;
+                var failureResponse = await authenticator.OnAuthenticationFailureAsync(
+                    @event.Request, authEx, cancellationToken);
 
-                var allowsPublic = rule.Roles.Contains(SecurityKeys.PublicAccess, StringComparer.OrdinalIgnoreCase);
-                if (!allowsPublic && securityContext.CurrentUser is null)
-                    throw new AuthenticationException($"Authentication required for path \"{path}\".");
+                if (eventDispatcher is not null)
+                {
+                    var loginFailure = new LoginFailureEvent(authEx, authenticator, @event.Request, failureResponse, firewallName);
+                    await eventDispatcher.DispatchAsync(loginFailure, cancellationToken);
+                    failureResponse = loginFailure.Response;
+                }
 
-                if (rule.Roles.Count > 0 && !rule.Roles.Any(r => securityContext.IsGranted(r, @event.Request)))
-                    throw new AccessDeniedException($"Access denied for path \"{path}\".");
+                if (failureResponse is not null)
+                {
+                    @event.SetResponse(failureResponse);
+                    return;
+                }
 
-                break;
+                throw;
             }
         }
+
+        EnforceAccessControl(@event.Request, path);
     }
 
     public void OnKernelController(ControllerEvent @event)
@@ -104,7 +148,102 @@ public sealed class FirewallListener(
 
             var subject = ResolveSubject(@event.Request, grant.SubjectParameterName);
             if (!securityContext.IsGranted(grant.Attribute, subject))
-                throw new AccessDeniedException(grant.Message ?? $"Access denied. Required: {grant.Attribute}.");
+                throw new AccessDeniedException(grant.Message ?? $"Access denied. Required: {grant.Attribute}.")
+                {
+                    Attributes = [grant.Attribute],
+                    Subject = subject
+                };
+        }
+    }
+
+    public async Task OnKernelExceptionAsync(ExceptionEvent @event, CancellationToken cancellationToken = default)
+    {
+        if (@event.Throwable is AccessDeniedException accessDenied)
+        {
+            if (securityContext.CurrentUser is null && entryPoint is not null)
+            {
+                var response = await entryPoint.StartAsync(
+                    @event.Request,
+                    new AuthenticationException(accessDenied.Message),
+                    cancellationToken);
+                @event.SetResponse(response);
+                return;
+            }
+
+            if (accessDeniedHandler is not null)
+            {
+                var handled = await accessDeniedHandler.HandleAsync(@event.Request, accessDenied, cancellationToken);
+                if (handled is not null)
+                    @event.SetResponse(handled);
+            }
+        }
+        else if (@event.Throwable is AuthenticationException authEx && entryPoint is not null)
+        {
+            var response = await entryPoint.StartAsync(@event.Request, authEx, cancellationToken);
+            @event.SetResponse(response);
+        }
+    }
+
+    private async Task HandleLogoutAsync(RequestEvent @event, CancellationToken cancellationToken)
+    {
+        var currentToken = securityContext.Token;
+        securityContext.Token = null;
+        @event.Request.Attributes.Remove(UserAttributeKey);
+        @event.Request.Attributes.Remove(TokenAttributeKey);
+
+        if (@event.Request.Session is not null)
+        {
+            @event.Request.Session.Remove(SecurityKeys.SessionUser);
+            @event.Request.Session.Remove(SecurityKeys.SessionUserId);
+            @event.Request.Session.Migrate();
+        }
+
+        Response? logoutResponse = new RedirectResponse("/");
+        if (eventDispatcher is not null)
+        {
+            var logoutEvent = new LogoutEvent(@event.Request, currentToken, logoutResponse);
+            await eventDispatcher.DispatchAsync(logoutEvent, cancellationToken);
+            logoutResponse = logoutEvent.Response;
+        }
+
+        if (logoutResponse is not null)
+            @event.SetResponse(logoutResponse);
+    }
+
+    private void EnforceAccessControl(Request request, string path)
+    {
+        if (accessControlRules is null)
+            return;
+
+        foreach (var rule in accessControlRules)
+        {
+            if (!rule.PathPattern.IsMatch(path))
+                continue;
+
+            if (rule.Methods is { Count: > 0 } &&
+                !rule.Methods.Contains(request.Method, StringComparer.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (!string.IsNullOrEmpty(rule.HostPattern) &&
+                !string.Equals(request.Host, rule.HostPattern, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var allowsPublic = rule.Roles.Contains(SecurityKeys.PublicAccess, StringComparer.OrdinalIgnoreCase);
+            if (!allowsPublic && securityContext.CurrentUser is null)
+                throw new AuthenticationException($"Authentication required for path \"{path}\".");
+
+            if (rule.Roles.Count > 0 && !rule.Roles.Any(r => securityContext.IsGranted(r, request)))
+                throw new AccessDeniedException($"Access denied for path \"{path}\".")
+                {
+                    Attributes = rule.Roles,
+                    Subject = request
+                };
+
+            break;
         }
     }
 

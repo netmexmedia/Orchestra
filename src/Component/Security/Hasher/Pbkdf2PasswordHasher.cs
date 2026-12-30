@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+﻿using System.Globalization;
+using System.Security.Cryptography;
 using Orchestra.Contracts.Security;
 
 namespace Orchestra.Component.Security.Hasher;
@@ -23,7 +24,7 @@ public sealed class Pbkdf2PasswordHasher(int iterations = 210_000, int saltSize 
             HashAlgorithmName.SHA512,
             hashSize);
 
-        return $"{Prefix}i={Iterations}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
+        return $"{Prefix}i={Iterations.ToString(CultureInfo.InvariantCulture)}${Convert.ToBase64String(salt)}${Convert.ToBase64String(hash)}";
     }
 
     public bool Verify(string hashedPassword, string plainPassword)
@@ -46,6 +47,9 @@ public sealed class Pbkdf2PasswordHasher(int iterations = 210_000, int saltSize 
 
     public bool NeedsRehash(string hashedPassword)
     {
+        if (string.IsNullOrEmpty(hashedPassword))
+            return true;
+
         if (!TryParseHash(hashedPassword, out var iterations, out _, out var hash))
             return true;
 
@@ -65,7 +69,7 @@ public sealed class Pbkdf2PasswordHasher(int iterations = 210_000, int saltSize 
         if (parts.Length != 3 || !parts[0].StartsWith("i=", StringComparison.Ordinal))
             return false;
 
-        if (!int.TryParse(parts[0][2..], out iterations) || iterations <= 0)
+        if (!int.TryParse(parts[0][2..], NumberStyles.None, CultureInfo.InvariantCulture, out iterations) || iterations <= 0)
             return false;
 
         try

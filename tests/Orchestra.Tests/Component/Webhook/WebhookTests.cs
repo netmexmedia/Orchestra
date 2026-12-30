@@ -1,4 +1,5 @@
-﻿using System.Security.Cryptography;
+﻿using System.Security.Authentication;
+using System.Security.Cryptography;
 using System.Text;
 using Orchestra.Component.HttpFoundation;
 using Orchestra.Component.Messenger;
