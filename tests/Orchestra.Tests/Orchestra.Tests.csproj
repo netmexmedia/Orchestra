@@ -28,6 +28,7 @@
     <ProjectReference Include="..\..\src\Bundle\MakerBundle\Orchestra.Bundle.MakerBundle.csproj" />
     <ProjectReference Include="..\..\src\Component\Cache\Orchestra.Component.Cache\Orchestra.Component.Cache.csproj" />
     <ProjectReference Include="..\..\src\Component\Orchestra.Component.Filesystem\Orchestra.Component.Filesystem.csproj" />
+    <ProjectReference Include="..\..\src\Component\Orchestra.Component.Finder\Orchestra.Component.Finder.csproj" />
     <ProjectReference Include="..\..\src\Contracts\Broadcast\Orchestra.Contracts.Broadcast.csproj" />
     <ProjectReference Include="..\..\src\Contracts\Cache\Orchestra.Contracts.Cache\Orchestra.Contracts.Cache.csproj" />
     <ProjectReference Include="..\..\src\Contracts\Orchestra.Contracts.Console\Orchestra.Contracts.Console.csproj" />

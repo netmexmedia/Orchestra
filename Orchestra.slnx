@@ -64,6 +64,9 @@
   <Folder Name="/src/Component/Filesystem/">
     <Project Path="src/Component/Orchestra.Component.Filesystem/Orchestra.Component.Filesystem.csproj" />
   </Folder>
+  <Folder Name="/src/Component/Finder/">
+    <Project Path="src/Component/Orchestra.Component.Finder/Orchestra.Component.Finder.csproj" />
+  </Folder>
   <Folder Name="/src/Component/HttpFoundation/">
     <Project Path="src/Component/HttpFoundation/Orchestra.Component.HttpFoundation.csproj" />
   </Folder>

@@ -4,7 +4,6 @@ using FsException = global::Orchestra.Component.Filesystem.Exception;
 
 namespace Orchestra.Tests.Component.Filesystem;
 
-
 public sealed class FilesystemTests : IDisposable
 {
     private readonly string _workspace;
