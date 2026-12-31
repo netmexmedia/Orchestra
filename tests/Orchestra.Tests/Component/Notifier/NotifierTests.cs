@@ -48,7 +48,7 @@ public class NotifierTests
     public async Task WebhookChatChannel_PostsJsonPayload_WhenWebhookUrlConfigured()
     {
         var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
-        using var httpClient = new HttpClient(handler);
+        using var httpClient = new System.Net.Http.HttpClient(handler);
         var channel = new WebhookChatChannel("https://example.test", httpClient);
 
         await channel.SendAsync(
