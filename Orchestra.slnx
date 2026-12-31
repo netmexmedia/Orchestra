@@ -85,6 +85,9 @@
   <Folder Name="/src/Component/Notifier/">
     <Project Path="src/Component/Notifier/Orchestra.Component.Notifier.csproj" />
   </Folder>
+  <Folder Name="/src/Component/Process/">
+    <Project Path="src/Component/Orchestra.Component.Process/Orchestra.Component.Process.csproj" />
+  </Folder>
   <Folder Name="/src/Component/Routing/">
     <Project Path="src/Component/Routing/Orchestra.Component.Routing.csproj" />
   </Folder>
