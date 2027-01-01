@@ -1,6 +1,6 @@
 ﻿namespace Orchestra.Component.Scheduler.Exception;
 
-public sealed class InvalidScheduledTaskException : System.Exception, ISchedulerException
+public sealed class InvalidScheduledTaskException : SchedulerException
 {
     public InvalidScheduledTaskException(string message)
         : base(message)
