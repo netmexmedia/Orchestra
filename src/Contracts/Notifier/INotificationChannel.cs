@@ -3,5 +3,8 @@
 public interface INotificationChannel
 {
     string Name { get; }
-    Task SendAsync(Notification notification, Recipient recipient, CancellationToken cancellationToken = default);
+
+    bool Supports(Notification notification, IRecipient recipient) => true;
+
+    Task SendAsync(Notification notification, IRecipient recipient, CancellationToken cancellationToken = default);
 }

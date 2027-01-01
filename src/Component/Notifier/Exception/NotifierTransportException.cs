@@ -1,4 +1,10 @@
-﻿namespace Orchestra.Component.Notifier.Exception;
+﻿using Orchestra.Contracts.Notifier;
 
-public class NotifierTransportException(string message, System.Exception? innerException = null)
-    : InvalidOperationException(message, innerException), INotifierException;
+namespace Orchestra.Component.Notifier.Exception;
+
+public class NotifierTransportException(
+    string message,
+    System.Exception? innerException = null,
+    IMessage? rejectedMessage = null,
+    int? statusCode = null)
+    : TransportException(message, rejectedMessage, statusCode, innerException);
