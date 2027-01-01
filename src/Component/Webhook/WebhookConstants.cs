@@ -5,6 +5,7 @@ public static class WebhookConstants
     public const string DefaultType = "default";
     public const string HubSignature256Header = "X-Hub-Signature-256";
     public const string SignatureHeader = "X-Signature";
+    public const string ContentTypeHeader = "Content-Type";
     public const string Sha256Prefix = "sha256=";
 
     public const string SecretEnvPrefix = "WEBHOOK_SECRET_";
@@ -15,4 +16,5 @@ public static class WebhookConstants
     public const string IdProperty = "id";
 
     public const int AcceptedStatusCode = 202;
+    public const int RejectedStatusCode = 406;
 }
