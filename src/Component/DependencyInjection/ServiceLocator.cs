@@ -32,6 +32,9 @@ public sealed class ServiceLocator<T>(
             return default!;
         }
 
+        if (container is ContainerBuilder rootBuilder)
+            return (T)rootBuilder.ResolveIsolated(serviceType);
+
         return (T)container.Get(serviceType);
     }
 }

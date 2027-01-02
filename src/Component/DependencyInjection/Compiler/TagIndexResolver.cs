@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using System.Globalization;
+using System.Reflection;
 
 namespace Orchestra.Component.DependencyInjection.Compiler;
 
@@ -19,7 +20,7 @@ internal static class TagIndexResolver
     public static int ResolveTagPriority(ServiceDefinition def, ServiceTag tag, string? defaultPriorityMethod)
     {
         if (tag.Attributes.TryGetValue(ServiceTagAttributes.Priority, out var rawPriority) && rawPriority is not null)
-            return Convert.ToInt32(rawPriority);
+            return Convert.ToInt32(rawPriority, CultureInfo.InvariantCulture);
 
         if (!string.IsNullOrWhiteSpace(defaultPriorityMethod))
         {
@@ -30,7 +31,7 @@ internal static class TagIndexResolver
             {
                 var result = method.Invoke(null, null);
                 if (result is not null)
-                    return Convert.ToInt32(result);
+                    return Convert.ToInt32(result, CultureInfo.InvariantCulture);
             }
         }
 

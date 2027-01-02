@@ -31,19 +31,25 @@ internal static class ParameterValueConverter
         }
 
         if (underlyingType == typeof(Guid))
-        {
             return rawValue is Guid g ? g : Guid.Parse(Convert.ToString(rawValue, CultureInfo.InvariantCulture)!);
-        }
 
         if (underlyingType == typeof(TimeSpan))
-        {
             return rawValue is TimeSpan ts ? ts : TimeSpan.Parse(Convert.ToString(rawValue, CultureInfo.InvariantCulture)!, CultureInfo.InvariantCulture);
-        }
+
+        if (underlyingType == typeof(DateOnly))
+            return rawValue is DateOnly d ? d : DateOnly.Parse(Convert.ToString(rawValue, CultureInfo.InvariantCulture)!, CultureInfo.InvariantCulture);
+
+        if (underlyingType == typeof(TimeOnly))
+            return rawValue is TimeOnly t ? t : TimeOnly.Parse(Convert.ToString(rawValue, CultureInfo.InvariantCulture)!, CultureInfo.InvariantCulture);
+
+        if (underlyingType == typeof(DateTime))
+            return rawValue is DateTime dt ? dt : DateTime.Parse(Convert.ToString(rawValue, CultureInfo.InvariantCulture)!, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+
+        if (underlyingType == typeof(DateTimeOffset))
+            return rawValue is DateTimeOffset dto ? dto : DateTimeOffset.Parse(Convert.ToString(rawValue, CultureInfo.InvariantCulture)!, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
 
         if (underlyingType == typeof(Uri))
-        {
             return rawValue is Uri u ? u : new Uri(Convert.ToString(rawValue, CultureInfo.InvariantCulture)!, UriKind.RelativeOrAbsolute);
-        }
 
         if (underlyingType == typeof(bool) && rawValue is string boolStr)
         {

@@ -41,7 +41,8 @@ public sealed class CheckCircularReferencesPass : ICompilerPass
         }
 
         var nextChain = chain.Add(def.ServiceType);
-        foreach (var depType in builder.GetDirectConstructorDependencies(def))
+        foreach (var depType in builder.GetDirectConstructorDependencies(def)
+                     .Concat(builder.GetDecoratorDependencies(def.ServiceType)))
         {
             if (builder.Definitions.TryGetValue(depType, out var depDef))
             {

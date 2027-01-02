@@ -1,4 +1,4 @@
-﻿namespace Orchestra.Component.DependencyInjection;
+﻿namespace Orchestra.Component.DependencyInjection.ParameterBag;
 
 public static class ParameterPlaceholders
 {

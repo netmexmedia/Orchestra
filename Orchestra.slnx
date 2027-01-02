@@ -1,4 +1,10 @@
 <Solution>
+  <Folder Name="/docs/">
+    <File Path="docs/components/dependency-injection/autowiring.md" />
+    <File Path="docs/components/dependency-injection/compilation-and-decorators.md" />
+    <File Path="docs/components/dependency-injection/index.md" />
+    <File Path="docs/components/dependency-injection/tags-and-locators.md" />
+  </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/Bridge/" />
   <Folder Name="/src/Bridge/EntityFrameworkCore/">

@@ -2,6 +2,7 @@
 using System.Reflection;
 using Orchestra.Component.DependencyInjection.Compiler;
 using Orchestra.Component.DependencyInjection.Exception;
+using Orchestra.Component.DependencyInjection.ParameterBag;
 using Orchestra.Component.DependencyInjection.Scope;
 using Orchestra.Contracts.Service;
 
@@ -9,7 +10,7 @@ namespace Orchestra.Component.DependencyInjection;
 
 public class ContainerBuilder : IOrchestraContainer, IServiceScopeFactory, IDisposable, IAsyncDisposable
 {
-    private sealed record DecoratorEntry(int Priority, int Order, Func<object, IOrchestraContainer, object> Factory);
+    private sealed record DecoratorEntry(Type? DecoratorType, int Priority, int Order, Func<object, IOrchestraContainer, ImmutableStack<Type>, Type?, object> Factory);
     private sealed record CompilerPassEntry(PassConfigType Phase, int Priority, int Order, ICompilerPass Pass);
     private sealed record ResolutionFrame(ServiceScope? Scope, ImmutableStack<Type> Chain, Type? ActiveSingleton);
 
@@ -19,13 +20,14 @@ public class ContainerBuilder : IOrchestraContainer, IServiceScopeFactory, IDisp
     private readonly Dictionary<Type, List<DecoratorEntry>> _decorators = new();
     private readonly List<AutoconfigurationRule> _autoconfigurationRules = [];
     private readonly List<Action<ServiceDefinition>> _attributeAutoconfigurators = [];
-    private readonly Dictionary<string, object?> _parameters = new(StringComparer.OrdinalIgnoreCase);
+    private IParameterBag _parameterBag = new ParameterBag.ParameterBag();
     private readonly List<CompilerPassEntry> _compilerPasses = [];
     private readonly HashSet<ServiceDefinition> _autoconfiguredDefinitions = [];
     private readonly HashSet<Type> _attributeAliasesProcessed = [];
     private readonly HashSet<Type> _attributeDecoratorsProcessed = [];
     private readonly List<object> _rootDisposables = [];
     private readonly Lock _rootLock = new();
+    private readonly Lock _compileLock = new();
     private readonly AutowireResolver _autowireResolver;
 
     private int _decoratorSequence;
@@ -40,22 +42,18 @@ public class ContainerBuilder : IOrchestraContainer, IServiceScopeFactory, IDisp
     }
 
     public IReadOnlyDictionary<Type, ServiceDefinition> Definitions => _definitions;
+    public IParameterBag ParameterBag => _parameterBag;
+    public bool IsCompiled => _isCompiled;
 
-    public bool HasParameter(string name) => _parameters.ContainsKey(name);
+    public bool HasParameter(string name) => _parameterBag.Has(name);
 
     public void SetParameter(string name, object? value)
     {
         ThrowIfCompiledOrDisposed();
-        _parameters[name] = value;
+        _parameterBag.Set(name, value);
     }
 
-    public object? GetParameter(string name)
-    {
-        if (!_parameters.TryGetValue(name, out var value))
-            throw new ParameterNotFoundException(name);
-
-        return value is string str ? ParameterResolver.ResolvePlaceholders(str, GetParameter) : value;
-    }
+    public object? GetParameter(string name) => _parameterBag.Get(name);
 
     public AutoconfigurationRule RegisterForAutoconfiguration<TInterface>()
     {
@@ -108,6 +106,7 @@ public class ContainerBuilder : IOrchestraContainer, IServiceScopeFactory, IDisp
             Instance = instance
         };
         _definitions[typeof(TService)] = def;
+        TrackRootDisposable(instance);
         return def;
     }
 
@@ -133,6 +132,12 @@ public class ContainerBuilder : IOrchestraContainer, IServiceScopeFactory, IDisp
         where TImplementation : class
         => Has(typeof(TImplementation)) ? null : Register<TImplementation>(lifetime);
 
+    public ServiceDefinition? TryRegister<TService>(
+        Func<IOrchestraContainer, TService> factory,
+        ServiceLifetime lifetime = ServiceLifetime.Singleton)
+        where TService : class
+        => Has(typeof(TService)) ? null : Register(factory, lifetime);
+
     public ServiceDefinition? TryRegisterInstance<TService>(TService instance) where TService : notnull
         => Has(typeof(TService)) ? null : RegisterInstance(instance);
 
@@ -156,7 +161,7 @@ public class ContainerBuilder : IOrchestraContainer, IServiceScopeFactory, IDisp
         if (!_definitions.TryGetValue(typeof(TService), out var innerDef))
             throw new ServiceNotFoundException(typeof(TService), $"Cannot decorate \"{typeof(TService).FullName}\": service is not registered.");
 
-        AddDecoratorEntry(typeof(TService), priority, (inner, container) => decorator((TService)inner, container));
+        AddDecoratorEntry(typeof(TService), decoratorType: null, priority, (inner, container, _, _) => decorator((TService)inner, container));
         innerDef.Instance = null;
     }
 
@@ -207,28 +212,42 @@ public class ContainerBuilder : IOrchestraContainer, IServiceScopeFactory, IDisp
         if (_isCompiled)
             return;
 
-        RegisterInstance<IOrchestraContainer>(this);
-        RegisterInstance(this);
-        RegisterInstance<IServiceScopeFactory>(this);
-
-        ProcessDefinitionsAutoconfigurationAndAttributes();
-
-        foreach (var pass in _compilerPasses
-                     .OrderBy(p => p.Phase)
-                     .ThenByDescending(p => p.Priority)
-                     .ThenBy(p => p.Order)
-                     .Select(p => p.Pass)
-                     .ToList())
+        lock (_compileLock)
         {
-            pass.Process(this);
+            if (_isCompiled)
+                return;
+
+            RegisterInstance<IOrchestraContainer>(this);
+            RegisterInstance(this);
+            RegisterInstance<IServiceScopeFactory>(this);
+
+            ProcessDefinitionsAutoconfigurationAndAttributes();
+
+            foreach (var pass in _compilerPasses
+                         .OrderBy(p => p.Phase)
+                         .ThenByDescending(p => p.Priority)
+                         .ThenBy(p => p.Order)
+                         .Select(p => p.Pass)
+                         .ToList())
+            {
+                pass.Process(this);
+            }
+
+            ProcessDefinitionsAutoconfigurationAndAttributes();
+
+            TryRegister<ServicesResetter>(ServiceLifetime.Singleton);
+            if (_definitions.TryGetValue(typeof(ServicesResetter), out var resetterDef) && resetterDef.Factory is null)
+            {
+                resetterDef.Factory = _ => ServicesResetter.FromContainer(this);
+                TryRegister<IResettable>(c => c.Get<ServicesResetter>(), ServiceLifetime.Singleton);
+            }
+
+            new ValidateScopesPass().Process(this);
+            new CheckCircularReferencesPass().Process(this);
+
+            _parameterBag = new FrozenParameterBag(_parameterBag.All);
+            _isCompiled = true;
         }
-
-        ProcessDefinitionsAutoconfigurationAndAttributes();
-
-        new ValidateScopesPass().Process(this);
-        new CheckCircularReferencesPass().Process(this);
-
-        _isCompiled = true;
     }
 
     public IServiceScope CreateScope()
@@ -256,6 +275,17 @@ public class ContainerBuilder : IOrchestraContainer, IServiceScopeFactory, IDisp
             ambient?.ActiveSingleton);
     }
 
+    internal object ResolveIsolated(Type serviceType)
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        var ambient = CurrentResolution.Value;
+        return ResolveInScope(
+            serviceType,
+            ambient?.Scope,
+            ImmutableStack<Type>.Empty,
+            activeSingleton: null);
+    }
+
     internal object ResolveFromScopeContainer(Type serviceType, ServiceScope scope)
     {
         var ambient = CurrentResolution.Value;
@@ -268,6 +298,21 @@ public class ContainerBuilder : IOrchestraContainer, IServiceScopeFactory, IDisp
 
     internal IEnumerable<Type> GetDirectConstructorDependencies(ServiceDefinition def)
         => _autowireResolver.GetDirectConstructorDependencies(def);
+
+    internal IEnumerable<Type> GetDecoratorDependencies(Type decoratedServiceType)
+    {
+        if (!_decorators.TryGetValue(decoratedServiceType, out var entries))
+            yield break;
+
+        foreach (var entry in entries)
+        {
+            if (entry.DecoratorType is null)
+                continue;
+
+            foreach (var dep in _autowireResolver.GetDecoratorDependencies(entry.DecoratorType, decoratedServiceType))
+                yield return dep;
+        }
+    }
 
     internal object ResolveInScope(
         Type serviceType,
@@ -343,7 +388,7 @@ public class ContainerBuilder : IOrchestraContainer, IServiceScopeFactory, IDisp
             {
                 var currentFactory = factory;
                 var decoratorFactory = entry.Factory;
-                factory = c => decoratorFactory(currentFactory(c), c);
+                factory = c => decoratorFactory(currentFactory(c), c, nextChain, activeSingleton);
             }
         }
 
@@ -375,6 +420,9 @@ public class ContainerBuilder : IOrchestraContainer, IServiceScopeFactory, IDisp
 
     private void RegisterDefaultContractAttributes()
     {
+        RegisterForAutoconfiguration<IResettable>()
+            .AddTag(ServiceTagNames.Reset);
+
         RegisterAttributeForAutoconfiguration<AsControllerAttribute>((def, _) =>
         {
             if (!def.HasTag(ServiceTagNames.Controller))
@@ -446,14 +494,18 @@ public class ContainerBuilder : IOrchestraContainer, IServiceScopeFactory, IDisp
             if (_definitions.TryGetValue(decoratorAttr.Decorates, out var innerDef))
             {
                 var decoratorType = def.ImplementationType;
-                AddDecoratorEntry(decoratorAttr.Decorates, decoratorAttr.Priority, (inner, container) =>
-                    _autowireResolver.InstantiateDecorator(decoratorType, decoratorAttr.Decorates, inner, container));
+                AddDecoratorEntry(decoratorAttr.Decorates, decoratorType, decoratorAttr.Priority, (inner, container, chain, activeSingleton) =>
+                    _autowireResolver.InstantiateDecorator(decoratorType, decoratorAttr.Decorates, inner, container, chain, activeSingleton));
                 innerDef.Instance = null;
             }
         }
     }
 
-    private void AddDecoratorEntry(Type serviceType, int priority, Func<object, IOrchestraContainer, object> factory)
+    private void AddDecoratorEntry(
+        Type serviceType,
+        Type? decoratorType,
+        int priority,
+        Func<object, IOrchestraContainer, ImmutableStack<Type>, Type?, object> factory)
     {
         if (!_decorators.TryGetValue(serviceType, out var entries))
         {
@@ -461,7 +513,7 @@ public class ContainerBuilder : IOrchestraContainer, IServiceScopeFactory, IDisp
             _decorators[serviceType] = entries;
         }
 
-        entries.Add(new DecoratorEntry(priority, _decoratorSequence++, factory));
+        entries.Add(new DecoratorEntry(decoratorType, priority, _decoratorSequence++, factory));
     }
 
     private void TrackRootDisposable(object instance)
@@ -470,7 +522,7 @@ public class ContainerBuilder : IOrchestraContainer, IServiceScopeFactory, IDisp
         {
             lock (_rootLock)
             {
-                if (_disposed == 0)
+                if (_disposed == 0 && !_rootDisposables.Contains(instance))
                     _rootDisposables.Add(instance);
             }
         }

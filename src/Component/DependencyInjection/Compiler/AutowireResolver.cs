@@ -49,7 +49,9 @@ internal sealed class AutowireResolver(ContainerBuilder container)
         Type decoratorType,
         Type decoratedServiceType,
         object innerInstance,
-        IOrchestraContainer effectiveContainer)
+        IOrchestraContainer effectiveContainer,
+        ImmutableStack<Type> resolutionChain,
+        Type? activeSingleton)
     {
         var constructors = decoratorType.GetConstructors(BindingFlags.Public | BindingFlags.Instance);
         if (constructors.Length == 0)
@@ -74,7 +76,7 @@ internal sealed class AutowireResolver(ContainerBuilder container)
             }
             else if (container.Has(param.ParameterType))
             {
-                args[i] = container.ResolveInScope(param.ParameterType, scope, ImmutableStack<Type>.Empty, activeSingleton: null);
+                args[i] = container.ResolveInScope(param.ParameterType, scope, resolutionChain, activeSingleton);
             }
             else if (param.HasDefaultValue)
             {
@@ -106,11 +108,25 @@ internal sealed class AutowireResolver(ContainerBuilder container)
         for (var i = 0; i < parameters.Length; i++)
         {
             var param = parameters[i];
-            if (TryGetExplicitArgument(def, i, out _))
+            if (TryGetExplicitArgument(def, i, out var explicitArg))
+            {
+                if (explicitArg is Type serviceRef && container.Has(serviceRef) && !typeof(Type).IsAssignableFrom(param.ParameterType))
+                    yield return serviceRef;
                 continue;
+            }
 
-            if (param.GetCustomAttribute<TaggedIteratorAttribute>() is not null
-                || param.GetCustomAttribute<AutowireLocatorAttribute>() is not null)
+            var taggedIterator = param.GetCustomAttribute<TaggedIteratorAttribute>();
+            if (taggedIterator is not null)
+            {
+                foreach (var (taggedDef, _) in container.FindTaggedServiceIds(taggedIterator.Tag))
+                {
+                    if (!TagIndexResolver.IsExcluded(taggedDef, taggedIterator.Exclude))
+                        yield return taggedDef.ServiceType;
+                }
+                continue;
+            }
+
+            if (param.GetCustomAttribute<AutowireLocatorAttribute>() is not null)
                 continue;
 
             var autowire = param.GetCustomAttribute<AutowireAttribute>();
@@ -122,6 +138,37 @@ internal sealed class AutowireResolver(ContainerBuilder container)
 
             if (autowire?.Env is not null || autowire?.Param is not null)
                 continue;
+
+            var targetAttr = param.GetCustomAttribute<TargetAttribute>();
+            if (targetAttr is not null)
+            {
+                var targetedType = FindTargetedServiceType(param.ParameterType, targetAttr.Name);
+                if (targetedType is not null)
+                {
+                    yield return targetedType;
+                    continue;
+                }
+            }
+
+            if (container.Has(param.ParameterType))
+                yield return param.ParameterType;
+        }
+    }
+
+    public IEnumerable<Type> GetDecoratorDependencies(Type decoratorType, Type decoratedServiceType)
+    {
+        var constructors = decoratorType.GetConstructors(BindingFlags.Public | BindingFlags.Instance);
+        if (constructors.Length == 0)
+            yield break;
+
+        var ctor = constructors.OrderByDescending(c => c.GetParameters().Length).First();
+        foreach (var param in ctor.GetParameters())
+        {
+            if (param.ParameterType.IsAssignableFrom(decoratedServiceType)
+                || decoratedServiceType.IsAssignableFrom(param.ParameterType))
+            {
+                continue;
+            }
 
             if (container.Has(param.ParameterType))
                 yield return param.ParameterType;
@@ -141,7 +188,7 @@ internal sealed class AutowireResolver(ContainerBuilder container)
         var targetAttr = param.GetCustomAttribute<TargetAttribute>();
 
         if (taggedIterator is not null)
-            return ResolveTaggedIterator(implementationType, param, taggedIterator, scope);
+            return ResolveTaggedIterator(implementationType, param, taggedIterator, scope, activeSingleton);
 
         if (autowireLocator is not null)
             return ResolveAutowireLocator(implementationType, param, autowireLocator, scope);
@@ -241,13 +288,7 @@ internal sealed class AutowireResolver(ContainerBuilder container)
         return ParameterValueConverter.ConvertValue(rawArg, parameterType);
     }
 
-    private bool TryResolveTargetedService(
-        Type parameterType,
-        string targetName,
-        ServiceScope? scope,
-        ImmutableStack<Type> resolutionChain,
-        Type? activeSingleton,
-        out object? service)
+    private Type? FindTargetedServiceType(Type parameterType, string targetName)
     {
         foreach (var def in container.Definitions.Values)
         {
@@ -258,9 +299,26 @@ internal sealed class AutowireResolver(ContainerBuilder container)
                 || string.Equals(def.ImplementationType.Name, targetName, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(def.ServiceType.Name, targetName, StringComparison.OrdinalIgnoreCase))
             {
-                service = container.ResolveInScope(def.ServiceType, scope, resolutionChain, activeSingleton);
-                return true;
+                return def.ServiceType;
             }
+        }
+
+        return null;
+    }
+
+    private bool TryResolveTargetedService(
+        Type parameterType,
+        string targetName,
+        ServiceScope? scope,
+        ImmutableStack<Type> resolutionChain,
+        Type? activeSingleton,
+        out object? service)
+    {
+        var serviceType = FindTargetedServiceType(parameterType, targetName);
+        if (serviceType is not null)
+        {
+            service = container.ResolveInScope(serviceType, scope, resolutionChain, activeSingleton);
+            return true;
         }
 
         service = null;
@@ -317,7 +375,8 @@ internal sealed class AutowireResolver(ContainerBuilder container)
         Type implementationType,
         ParameterInfo param,
         TaggedIteratorAttribute attr,
-        ServiceScope? scope)
+        ServiceScope? scope,
+        Type? activeSingleton)
     {
         var paramType = param.ParameterType;
         var isDictionary = TagIndexResolver.IsSupportedDictionaryType(paramType, out var dictElementType);
@@ -348,7 +407,7 @@ internal sealed class AutowireResolver(ContainerBuilder container)
                 if (dict.Contains(entry.Key))
                     continue;
 
-                var instance = container.ResolveInScope(entry.Definition.ServiceType, scope, ImmutableStack<Type>.Empty, activeSingleton: null);
+                var instance = container.ResolveInScope(entry.Definition.ServiceType, scope, ImmutableStack<Type>.Empty, activeSingleton);
                 if (!elementType.IsInstanceOfType(instance))
                 {
                     throw new AutowireException(
@@ -368,13 +427,13 @@ internal sealed class AutowireResolver(ContainerBuilder container)
             var helperMethod = typeof(AutowireResolver)
                 .GetMethod(nameof(CreateLazyTaggedEnumerable), BindingFlags.NonPublic | BindingFlags.Instance)!
                 .MakeGenericMethod(elementType);
-            return helperMethod.Invoke(this, [implementationType, attr.Tag, serviceTypes, scope])!;
+            return helperMethod.Invoke(this, [implementationType, attr.Tag, serviceTypes, scope, activeSingleton])!;
         }
 
         var array = Array.CreateInstance(elementType, entries.Count);
         for (var i = 0; i < entries.Count; i++)
         {
-            var instance = container.ResolveInScope(entries[i].Definition.ServiceType, scope, ImmutableStack<Type>.Empty, activeSingleton: null);
+            var instance = container.ResolveInScope(entries[i].Definition.ServiceType, scope, ImmutableStack<Type>.Empty, activeSingleton);
             if (!elementType.IsInstanceOfType(instance))
             {
                 throw new AutowireException(
@@ -402,11 +461,12 @@ internal sealed class AutowireResolver(ContainerBuilder container)
         Type implementationType,
         string tag,
         Type[] serviceTypes,
-        ServiceScope? scope)
+        ServiceScope? scope,
+        Type? activeSingleton)
     {
         foreach (var serviceType in serviceTypes)
         {
-            var instance = container.ResolveInScope(serviceType, scope, ImmutableStack<Type>.Empty, activeSingleton: null);
+            var instance = container.ResolveInScope(serviceType, scope, ImmutableStack<Type>.Empty, activeSingleton);
             if (instance is not TElement typed)
             {
                 throw new AutowireException(

@@ -28,7 +28,8 @@ public sealed class ValidateScopesPass : ICompilerPass
         if (current.Factory is not null || current.Instance is not null)
             return;
 
-        foreach (var depType in builder.GetDirectConstructorDependencies(current))
+        foreach (var depType in builder.GetDirectConstructorDependencies(current)
+                     .Concat(builder.GetDecoratorDependencies(current.ServiceType)))
         {
             if (!builder.Definitions.TryGetValue(depType, out var depDef))
                 continue;
