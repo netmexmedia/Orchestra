@@ -1,20 +1,49 @@
-﻿using Orchestra.Component.Workflow.Event;
-using Orchestra.Component.Workflow.Exception;
+﻿using Orchestra.Component.Workflow.Exception;
+using Orchestra.Component.Workflow.MarkingStore;
+using Orchestra.Component.Workflow.Validator;
 using Orchestra.Contracts.EventDispatcher;
 using Orchestra.Contracts.Workflow;
 
 namespace Orchestra.Component.Workflow;
 
-public class StateMachine<TSubject>(
-    string name,
-    Func<TSubject, string> getState,
-    Action<TSubject, string> setState,
-    IEventDispatcher? dispatcher = null) : IWorkflow<TSubject>
+public sealed class StateMachine<TSubject> : Workflow<TSubject>
 {
+    private readonly Lock _mutationLock = new();
+    private readonly List<string> _places = [];
     private readonly List<Transition> _transitions = [];
 
-    public string Name { get; } = name;
-    public IReadOnlyList<Transition> Transitions => _transitions;
+    public IReadOnlyList<Transition> Transitions => Definition.Transitions;
+
+    public StateMachine(
+        string name,
+        Definition definition,
+        IMarkingStore<TSubject>? markingStore = null,
+        IEventDispatcher? dispatcher = null)
+        : base(
+            name,
+            NormalizeStateMachineDefinition(definition),
+            markingStore ?? new MethodMarkingStore<TSubject>(singleState: true),
+            dispatcher,
+            new StateMachineValidator())
+    {
+        var normalized = Definition;
+        _places.AddRange(normalized.Places);
+        _transitions.AddRange(normalized.Transitions);
+    }
+
+    public StateMachine(
+        string name,
+        Func<TSubject, string> getState,
+        Action<TSubject, string> setState,
+        IEventDispatcher? dispatcher = null)
+        : base(
+            name,
+            new Definition(["__initial__"], []),
+            new DelegateMarkingStore<TSubject>(getState, setState),
+            dispatcher,
+            new StateMachineValidator())
+    {
+    }
 
     public StateMachine<TSubject> AddTransition(string transitionName, string from, string to)
         => AddTransition(transitionName, [from], to);
@@ -27,89 +56,50 @@ public class StateMachine<TSubject>(
         if (fromStates is null || fromStates.Count == 0)
             throw new WorkflowDefinitionException($"Transition \"{transitionName}\" in workflow \"{Name}\" must define at least one source state.");
 
-        _transitions.Add(new Transition(transitionName, fromStates, to));
+        for (var i = 0; i < fromStates.Count; i++)
+        {
+            if (string.IsNullOrWhiteSpace(fromStates[i]))
+                throw new WorkflowDefinitionException($"Transition \"{transitionName}\" in workflow \"{Name}\" contains a null or whitespace source state.");
+        }
+
+        lock (_mutationLock)
+        {
+            foreach (var from in fromStates)
+            {
+                if (!_places.Contains(from, StringComparer.Ordinal))
+                    _places.Add(from);
+
+                if (!_places.Contains(to, StringComparer.Ordinal))
+                    _places.Add(to);
+
+                _transitions.Add(new Transition(transitionName, [from], [to]));
+            }
+
+            var updated = new Definition([.. _places], [.. _transitions], [_places[0]], MetadataStore);
+            UpdateDefinition(updated, new StateMachineValidator());
+        }
+
         return this;
     }
 
-    public string GetMarking(TSubject subject) => getState(subject);
-
-    public bool Can(TSubject subject, string transitionName)
-        => FindValidTransition(subject, transitionName, out _) is not null;
-
-    public IReadOnlyList<Transition> GetEnabledTransitions(TSubject subject)
+    private static Definition NormalizeStateMachineDefinition(Definition definition)
     {
-        var current = GetMarking(subject);
-        return _transitions
-            .Where(t => t.FromStates.Contains(current, StringComparer.Ordinal) && Can(subject, t.Name))
-            .ToList();
-    }
+        ArgumentNullException.ThrowIfNull(definition);
 
-    public async Task ApplyAsync(TSubject subject, string transitionName, CancellationToken cancellationToken = default)
-    {
-        var current = GetMarking(subject);
-        var (transition, blockReason) = await FindValidTransitionAsync(subject, transitionName, cancellationToken);
-
-        if (transition is null)
-            throw new TransitionNotAllowedException(Name, transitionName, current, blockReason);
-
-        setState(subject, transition.ToState);
-
-        if (dispatcher is not null)
+        var expanded = new List<Transition>(definition.Transitions.Count);
+        foreach (var transition in definition.Transitions)
         {
-            await dispatcher.DispatchAsync(
-                new TransitionCompletedEvent<TSubject>(Name, subject, transition, current),
-                cancellationToken);
-        }
-    }
-
-    private Transition? FindValidTransition(TSubject subject, string transitionName, out string? blockReason)
-    {
-        blockReason = null;
-        var current = GetMarking(subject);
-
-        var candidate = _transitions.FirstOrDefault(t =>
-            t.Name.Equals(transitionName, StringComparison.Ordinal) &&
-            t.FromStates.Contains(current, StringComparer.Ordinal));
-
-        if (candidate is null)
-            return null;
-
-        if (dispatcher is not null)
-        {
-            var guard = new GuardEvent<TSubject>(Name, subject, candidate, current);
-            dispatcher.DispatchAsync(guard).GetAwaiter().GetResult();
-            if (guard.IsBlocked)
+            if (transition.Froms.Count <= 1)
             {
-                blockReason = guard.BlockReason;
-                return null;
+                expanded.Add(transition);
+            }
+            else
+            {
+                foreach (var from in transition.Froms)
+                    expanded.Add(new Transition(transition.Name, [from], transition.Tos));
             }
         }
 
-        return candidate;
-    }
-
-    private async Task<(Transition? Transition, string? BlockReason)> FindValidTransitionAsync(
-        TSubject subject,
-        string transitionName,
-        CancellationToken cancellationToken)
-    {
-        var current = GetMarking(subject);
-
-        var candidate = _transitions.FirstOrDefault(t =>
-            t.Name.Equals(transitionName, StringComparison.Ordinal) &&
-            t.FromStates.Contains(current, StringComparer.Ordinal));
-
-        if (candidate is null)
-            return (null, null);
-
-        if (dispatcher is not null)
-        {
-            var guard = new GuardEvent<TSubject>(Name, subject, candidate, current);
-            await dispatcher.DispatchAsync(guard, cancellationToken);
-            if (guard.IsBlocked)
-                return (null, guard.BlockReason);
-        }
-
-        return (candidate, null);
+        return new Definition(definition.Places, expanded, definition.InitialPlaces, definition.MetadataStore);
     }
 }
