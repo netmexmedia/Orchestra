@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Orchestra.Component.Webhook.Exception;
 using Orchestra.Contracts.Security;
+using Orchestra.Contracts.Security.Exception;
 using Orchestra.Contracts.Webhook;
 
 namespace Orchestra.Component.Webhook;

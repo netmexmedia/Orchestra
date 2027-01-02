@@ -1,5 +1,6 @@
 ﻿using Orchestra.Component.HttpFoundation;
 using Orchestra.Contracts.Security;
+using Orchestra.Contracts.Security.Exception;
 
 namespace Orchestra.Component.Security.Authentication;
 
@@ -7,7 +8,8 @@ public sealed class AccessTokenAuthenticator(
     IAccessTokenHandler tokenHandler,
     IUserProvider userProvider,
     string headerName = HttpHeaders.Authorization,
-    string schemePrefix = "Bearer ") : IAuthenticator
+    string schemePrefix = "Bearer ",
+    IUserChecker? userChecker = null) : IAuthenticator
 {
     public bool Supports(Request request)
     {
@@ -33,8 +35,13 @@ public sealed class AccessTokenAuthenticator(
 
         var userIdentifier = await tokenHandler.GetUserIdentifierFromAsync(token, cancellationToken);
         var user = await userProvider.LoadUserByIdentifierAsync(userIdentifier, cancellationToken)
-                   ?? throw new AuthenticationException($"User \"{userIdentifier}\" not found for access token.");
+                   ?? throw new UserNotFoundException($"User \"{userIdentifier}\" not found for access token.")
+                   {
+                       UserIdentifier = userIdentifier
+                   };
 
+        userChecker?.CheckPreAuth(user);
+        userChecker?.CheckPostAuth(user);
         return user;
     }
 }

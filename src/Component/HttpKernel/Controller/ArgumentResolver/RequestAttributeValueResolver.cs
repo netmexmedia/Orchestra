@@ -1,6 +1,6 @@
-﻿using System.Globalization;
-using System.Reflection;
+﻿using System.Reflection;
 using Orchestra.Component.HttpFoundation;
+using Orchestra.Component.HttpKernel.Exception;
 
 namespace Orchestra.Component.HttpKernel.Controller.ArgumentResolver;
 
@@ -12,12 +12,16 @@ public class RequestAttributeValueResolver : IArgumentValueResolver
     public object? Resolve(Request request, ParameterInfo parameter)
     {
         var rawValue = request.Attributes.Get(parameter.Name!);
-        if (rawValue is null) return null;
+        if (rawValue is null)
+            return null;
 
-        var targetType = Nullable.GetUnderlyingType(parameter.ParameterType) ?? parameter.ParameterType;
-        if (targetType.IsInstanceOfType(rawValue))
-            return rawValue;
-
-        return Convert.ChangeType(rawValue, targetType, CultureInfo.InvariantCulture);
+        try
+        {
+            return ParameterValueConverter.ConvertValue(rawValue, parameter.ParameterType);
+        }
+        catch (System.Exception ex)
+        {
+            throw new BadRequestHttpException($"Invalid route attribute \"{parameter.Name}\": {ex.Message}", ex);
+        }
     }
 }

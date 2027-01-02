@@ -1,6 +1,6 @@
 ﻿namespace Orchestra.Component.Messenger.Exception;
 
-public sealed class InvalidHandlerException : System.Exception, IMessengerException
+public sealed class InvalidHandlerException : MessengerException
 {
     public InvalidHandlerException(string message)
         : base(message)

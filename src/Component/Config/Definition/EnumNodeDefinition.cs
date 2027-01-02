@@ -28,7 +28,8 @@ public class EnumNodeDefinition(string name, NodeDefinition? parent = null) : Sc
             value = Default;
         }
 
-        value = ResolveScalarEnv(value);
+        value = ApplySpecialValueReplacements(value);
+        value = ResolveScalarEnvString(value);
 
         if (value is null && NotEmpty)
             throw new InvalidConfigurationException(path, $"The path \"{path}\" cannot contain an empty value.");

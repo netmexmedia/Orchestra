@@ -1,7 +1,7 @@
-﻿using Orchestra.Component.Console.Attribute;
-using Orchestra.Component.Console.Input;
+﻿using Orchestra.Component.Console.Input;
 using Orchestra.Component.Console.Output;
 using Orchestra.Component.Messenger.Transport;
+using Orchestra.Contracts.Console.Attribute;
 
 namespace Orchestra.Bundle.MessengerBundle.Command;
 

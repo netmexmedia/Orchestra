@@ -1,4 +1,5 @@
-﻿using Orchestra.Component.Config.Exception;
+﻿using System.Globalization;
+using Orchestra.Component.Config.Exception;
 
 namespace Orchestra.Component.Config.Definition;
 
@@ -14,6 +15,14 @@ public abstract class NodeDefinition(string name, NodeDefinition? parent = null)
     public bool HasDefaultValue { get; private set; }
     public object? Default { get; private set; }
     public string? Description { get; private set; }
+    public object? ExampleValue { get; private set; }
+
+    protected bool HasNullReplacement { get; private set; }
+    protected object? NullReplacement { get; private set; }
+    protected bool HasTrueReplacement { get; private set; }
+    protected object? TrueReplacement { get; private set; }
+    protected bool HasFalseReplacement { get; private set; }
+    protected object? FalseReplacement { get; private set; }
 
     internal NodeBuilder? OwnerBuilder { get; set; }
 
@@ -39,6 +48,33 @@ public abstract class NodeDefinition(string name, NodeDefinition? parent = null)
     public NodeDefinition Info(string description)
     {
         Description = description;
+        return this;
+    }
+
+    public NodeDefinition Example(object? example)
+    {
+        ExampleValue = example;
+        return this;
+    }
+
+    public NodeDefinition TreatNullLike(object? value)
+    {
+        HasNullReplacement = true;
+        NullReplacement = value;
+        return this;
+    }
+
+    public NodeDefinition TreatTrueLike(object? value)
+    {
+        HasTrueReplacement = true;
+        TrueReplacement = value;
+        return this;
+    }
+
+    public NodeDefinition TreatFalseLike(object? value)
+    {
+        HasFalseReplacement = true;
+        FalseReplacement = value;
         return this;
     }
 
@@ -71,7 +107,7 @@ public abstract class NodeDefinition(string name, NodeDefinition? parent = null)
         return OwnerBuilder
                ?? throw new InvalidConfigurationException(Name, $"Node \"{Name}\" has no parent NodeBuilder.");
     }
-    
+
     public ArrayNodeDefinition EndPrototype()
     {
         return Parent as ArrayNodeDefinition
@@ -80,7 +116,7 @@ public abstract class NodeDefinition(string name, NodeDefinition? parent = null)
 
     internal virtual object? PreNormalize(object? value, string path)
     {
-        var current = value;
+        var current = ApplySpecialValueReplacements(value);
         foreach (var normalizer in _beforeNormalization)
         {
             current = normalizer(current);
@@ -92,6 +128,20 @@ public abstract class NodeDefinition(string name, NodeDefinition? parent = null)
     internal abstract object? Merge(object? left, object? right, string path);
 
     internal abstract object? FinalizeValue(object? value, bool hasValue, string path);
+
+    protected object? ApplySpecialValueReplacements(object? value)
+    {
+        if (value is null && HasNullReplacement)
+            return NullReplacement;
+
+        if (value is true && HasTrueReplacement)
+            return TrueReplacement;
+
+        if (value is false && HasFalseReplacement)
+            return FalseReplacement;
+
+        return value;
+    }
 
     protected object? ApplyValidationRules(object? value, string path)
     {
@@ -111,7 +161,7 @@ public abstract class NodeDefinition(string name, NodeDefinition? parent = null)
         return current;
     }
 
-    protected static object? ResolveScalarEnv(object? value)
+    protected static object? ResolveScalarEnvString(object? value)
     {
         if (value is not string str)
             return value;
@@ -122,19 +172,24 @@ public abstract class NodeDefinition(string name, NodeDefinition? parent = null)
             return str;
         }
 
-        var resolved = ConfigurationTree.ResolvePlaceholders(str);
-        if (string.IsNullOrEmpty(resolved))
+        return ConfigurationTree.ResolvePlaceholders(str);
+    }
+
+    protected static object? ResolveTypedEnv(object? value)
+    {
+        var resolved = ResolveScalarEnvString(value);
+        if (resolved is not string str || string.IsNullOrEmpty(str))
             return resolved;
 
-        if (bool.TryParse(resolved, out var b))
+        if (bool.TryParse(str, out var b))
             return b;
 
-        if (int.TryParse(resolved, out var i))
+        if (int.TryParse(str, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i))
             return i;
 
-        if (double.TryParse(resolved, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d))
+        if (double.TryParse(str, NumberStyles.Float, CultureInfo.InvariantCulture, out var d))
             return d;
 
-        return resolved;
+        return str;
     }
 }

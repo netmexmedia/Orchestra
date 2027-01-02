@@ -1,4 +1,5 @@
-﻿using Orchestra.Component.EventDispatcher;
+﻿using System.Globalization;
+using Orchestra.Component.EventDispatcher;
 using Orchestra.Component.HttpFoundation;
 using Orchestra.Component.HttpKernel.Event;
 
@@ -62,7 +63,7 @@ public class CorsListener(CorsOptions? options = null) : IEventSubscriber
 
         if (_options.MaxAge > 0)
         {
-            response.Headers.Set(HttpHeaders.AccessControlMaxAge, _options.MaxAge.ToString());
+            response.Headers.Set(HttpHeaders.AccessControlMaxAge, _options.MaxAge.ToString(CultureInfo.InvariantCulture));
         }
 
         @event.SetResponse(response);
@@ -99,12 +100,14 @@ public class CorsListener(CorsOptions? options = null) : IEventSubscriber
             if (string.Equals(allowed, origin, StringComparison.OrdinalIgnoreCase))
                 return true;
 
-            if (allowed.Contains('*'))
+            var firstWildcard = allowed.IndexOf('*');
+            if (firstWildcard >= 0 && allowed.IndexOf('*', firstWildcard + 1) < 0)
             {
-                var parts = allowed.Split('*', 2);
-                if (origin.StartsWith(parts[0], StringComparison.OrdinalIgnoreCase) &&
-                    origin.EndsWith(parts[1], StringComparison.OrdinalIgnoreCase) &&
-                    origin.Length >= parts[0].Length + parts[1].Length)
+                var prefix = allowed[..firstWildcard];
+                var suffix = allowed[(firstWildcard + 1)..];
+                if (origin.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+                    origin.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) &&
+                    origin.Length >= prefix.Length + suffix.Length)
                 {
                     return true;
                 }
@@ -122,7 +125,17 @@ public class CorsListener(CorsOptions? options = null) : IEventSubscriber
     {
         var allowWildcard = _options.AllowedOrigins.Contains("*") && !_options.AllowCredentials;
         response.Headers.Set(HttpHeaders.AccessControlAllowOrigin, allowWildcard ? "*" : origin);
-        response.Headers.Set(HttpHeaders.Vary, HttpHeaders.Origin);
+
+        var existingVary = response.Headers.Get<string>(HttpHeaders.Vary);
+        if (string.IsNullOrWhiteSpace(existingVary))
+        {
+            response.Headers.Set(HttpHeaders.Vary, HttpHeaders.Origin);
+        }
+        else if (!existingVary.Split(',', StringSplitOptions.TrimEntries)
+                     .Contains(HttpHeaders.Origin, StringComparer.OrdinalIgnoreCase))
+        {
+            response.Headers.Set(HttpHeaders.Vary, $"{existingVary}, {HttpHeaders.Origin}");
+        }
 
         if (_options.AllowCredentials)
         {

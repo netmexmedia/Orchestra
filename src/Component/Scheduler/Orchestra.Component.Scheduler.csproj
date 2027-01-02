@@ -1,10 +1,13 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="..\..\Contracts\Clock\Orchestra.Contracts.Clock.csproj" />
     <ProjectReference Include="..\..\Contracts\Scheduler\Orchestra.Contracts.Scheduler.csproj" />
     <ProjectReference Include="..\..\Contracts\Messenger\Orchestra.Contracts.Messenger.csproj" />
     <ProjectReference Include="..\..\Contracts\Service\Orchestra.Contracts.Service.csproj" />
+    <ProjectReference Include="..\Clock\Orchestra.Component.Clock.csproj" />
     <ProjectReference Include="..\Console\Orchestra.Component.Console.csproj" />
+    <ProjectReference Include="..\Messenger\Orchestra.Component.Messenger.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

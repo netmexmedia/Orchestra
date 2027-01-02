@@ -2,10 +2,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Contracts\Service\Orchestra.Contracts.Service.csproj" />
-    <ProjectReference Include="..\Console\Orchestra.Component.Console.csproj" />
-    <ProjectReference Include="..\Messenger\Orchestra.Component.Messenger.csproj" />
-    <ProjectReference Include="..\..\Contracts\Messenger\Orchestra.Contracts.Messenger.csproj" />
-    <ProjectReference Include="..\..\Contracts\Scheduler\Orchestra.Contracts.Scheduler.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

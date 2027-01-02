@@ -1,20 +1,42 @@
-﻿namespace Orchestra.Component.Console.Output;
+﻿using Orchestra.Contracts.Console;
 
-public class ConsoleOutput
+namespace Orchestra.Component.Console.Output;
+
+public class ConsoleOutput : StreamOutput
 {
-    public virtual void WriteLine(string message = "") => System.Console.WriteLine(message);
+    private readonly List<ConsoleSectionOutput> _sections = [];
+
+    public IOutput ErrorOutput { get; set; }
+
+    public ConsoleOutput(
+        OutputVerbosity verbosity = OutputVerbosity.Normal,
+        bool? decorated = null,
+        IOutputFormatter? formatter = null)
+        : base(System.Console.Out, verbosity, decorated, formatter)
+    {
+        ErrorOutput = new StreamOutput(System.Console.Error, verbosity, decorated, Formatter);
+    }
+
+    public ConsoleSectionOutput Section()
+        => new(Stream, _sections, Verbosity, IsDecorated, Formatter);
+
+    public virtual void WriteLine(string message = "")
+        => Write(message, newLine: true, OutputVerbosity.Normal);
+
+    public override void WriteLine(string message = "", OutputVerbosity verbosity = OutputVerbosity.Normal)
+    {
+        if (Verbosity < verbosity)
+            return;
+
+        if (verbosity == OutputVerbosity.Normal)
+            WriteLine(message);
+        else
+            Write(message, newLine: true, verbosity);
+    }
 
     public virtual void Success(string message)
-    {
-        System.Console.ForegroundColor = ConsoleColor.Green;
-        System.Console.WriteLine($"{ConsoleConstants.SuccessPrefix}{message}");
-        System.Console.ResetColor();
-    }
+        => WriteLine($"<info>{ConsoleConstants.SuccessPrefix}{message}</info>");
 
     public virtual void Error(string message)
-    {
-        System.Console.ForegroundColor = ConsoleColor.Red;
-        System.Console.Error.WriteLine($"{ConsoleConstants.ErrorPrefix}{message}");
-        System.Console.ResetColor();
-    }
+        => ErrorOutput.WriteLine($"<error>{ConsoleConstants.ErrorPrefix}{message}</error>");
 }

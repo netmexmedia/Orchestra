@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="..\..\Contracts\Service\Orchestra.Contracts.Service.csproj" />
     <ProjectReference Include="..\..\Contracts\Translation\Orchestra.Contracts.Translation.csproj" />
   </ItemGroup>
 

@@ -2,6 +2,6 @@
 
 public interface IEventDispatcher
 {
-    Task<TEvent> DispatchAsync<TEvent>(TEvent @event, CancellationToken cancellationToken = default) 
+    Task<TEvent> DispatchAsync<TEvent>(TEvent @event, CancellationToken cancellationToken = default)
         where TEvent : class;
 }

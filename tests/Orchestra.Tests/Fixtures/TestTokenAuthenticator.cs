@@ -1,6 +1,7 @@
 ﻿using Orchestra.Component.HttpFoundation;
 using Orchestra.Component.Security.Authentication;
 using Orchestra.Contracts.Security;
+using Orchestra.Contracts.Security.Exception;
 
 namespace Orchestra.Tests.Fixtures;
 

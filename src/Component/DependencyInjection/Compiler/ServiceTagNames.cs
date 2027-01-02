@@ -9,4 +9,5 @@ public static class ServiceTagNames
     public const string ConsoleCommand = "console.command";
     public const string MessageHandler = "messenger.message_handler";
     public const string PeriodicTask = "scheduler.periodic_task";
+    public const string Reset = "kernel.reset";
 }

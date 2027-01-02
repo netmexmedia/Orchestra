@@ -4,8 +4,9 @@ public class StreamedResponse : Response
 {
     private readonly Func<Stream, CancellationToken, Task>? _asyncCallback;
     private readonly Action<Stream>? _syncCallback;
+    private int _isSent;
 
-    public bool IsSent { get; private set; }
+    public bool IsSent => Volatile.Read(ref _isSent) == 1;
 
     public StreamedResponse(
         Func<Stream, CancellationToken, Task> callback,
@@ -27,10 +28,8 @@ public class StreamedResponse : Response
 
     public async Task SendContentAsync(Stream outputStream, CancellationToken cancellationToken = default)
     {
-        if (IsSent)
+        if (Interlocked.Exchange(ref _isSent, 1) != 0)
             return;
-
-        IsSent = true;
 
         if (_asyncCallback is not null)
         {

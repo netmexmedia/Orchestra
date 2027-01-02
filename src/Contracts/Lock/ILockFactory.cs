@@ -2,5 +2,5 @@
 
 public interface ILockFactory
 {
-    ILock CreateLock(string resource, TimeSpan? ttl = null);
+    ILock CreateLock(string resource, TimeSpan? ttl = null, bool autoRelease = true);
 }

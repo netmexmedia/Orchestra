@@ -1,29 +1,30 @@
-﻿using Orchestra.Component.Console.Attribute;
-using Orchestra.Component.Console.Input;
-using Orchestra.Component.Console.Output;
+﻿using System.Globalization;
+using Orchestra.Component.Console.Attribute;
 using Orchestra.Component.Console.Style;
+using Orchestra.Contracts.Console;
 
 namespace Orchestra.Component.Scheduler.Command;
 
 [AsCommand(SchedulerConstants.DebugCommandName, SchedulerConstants.DebugCommandDescription)]
-public class DebugSchedulerCommand(TaskScheduler scheduler) : Console.Command
+public sealed class DebugSchedulerCommand(TaskScheduler scheduler) : Console.Command
 {
-    public override Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)
+    public override Task<int> ExecuteAsync(IInput input, IOutput output, CancellationToken cancellationToken = default)
     {
         var io = new OrchestraStyle(input, output);
         io.Title("Orchestra Periodic Tasks");
 
-        if (scheduler.Tasks.Count == 0)
+        var tasks = scheduler.Tasks;
+        if (tasks.Count == 0)
         {
             io.Note("No periodic tasks registered.");
             return Task.FromResult(Success);
         }
 
-        var rows = scheduler.Tasks.Select(t => new[]
+        var rows = tasks.Select(t => new[]
         {
             t.Name,
-            $"Every {t.Interval.TotalSeconds}s",
-            t.NextRunUtc.ToString("HH:mm:ss 'UTC'"),
+            $"Every {t.Interval.TotalSeconds.ToString("0.##", CultureInfo.InvariantCulture)}s",
+            t.NextRunUtc.ToString("HH:mm:ss 'UTC'", CultureInfo.InvariantCulture),
             t.Description
         });
 

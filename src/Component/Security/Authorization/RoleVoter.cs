@@ -14,15 +14,6 @@ public sealed class RoleVoter(RoleHierarchy? hierarchy = null) : IVoter
             if (string.Equals(attribute, SecurityKeys.PublicAccess, StringComparison.OrdinalIgnoreCase))
                 return VoteResult.Granted;
 
-            if (string.Equals(attribute, SecurityKeys.IsAuthenticatedFully, StringComparison.OrdinalIgnoreCase) ||
-                string.Equals(attribute, SecurityKeys.IsAuthenticatedRemembered, StringComparison.OrdinalIgnoreCase))
-            {
-                result = VoteResult.Denied;
-                if (user is not null)
-                    return VoteResult.Granted;
-                continue;
-            }
-
             if (!attribute.StartsWith(SecurityKeys.RolePrefix, StringComparison.OrdinalIgnoreCase))
                 continue;
 

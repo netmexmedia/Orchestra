@@ -1,4 +1,5 @@
 ﻿using Orchestra.Component.Config.Definition;
+using Orchestra.Component.Config.Exception;
 using Orchestra.Contracts.Config;
 
 namespace Orchestra.Component.Config.Loader;
@@ -22,9 +23,19 @@ public sealed class BundlesYamlLoader(IYamlFileParser parser, ITypeResolver type
             if (!IsEnabledForEnvironment(envsObj, environment))
                 continue;
 
-            var bundleType = typeResolver.Resolve(typeName);
-            if (bundleType is not null && Activator.CreateInstance(bundleType) is TBundle instance)
-                results.Add(instance);
+            var bundleType = typeResolver.Resolve(typeName)
+                ?? throw new TypeResolutionException(
+                    typeName,
+                    $"Cannot resolve bundle class \"{typeName}\" configured in \"{path}\".");
+
+            if (Activator.CreateInstance(bundleType) is not TBundle instance)
+            {
+                throw new InvalidConfigurationException(
+                    $"{ConfigKeys.BundlesSection}.{typeName}",
+                    $"Bundle \"{bundleType.FullName}\" does not implement \"{typeof(TBundle).FullName}\".");
+            }
+
+            results.Add(instance);
         }
 
         return results;

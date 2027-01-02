@@ -19,7 +19,7 @@ public sealed class Envelope
         else
         {
             Message = message;
-            Stamps = stamps?.ToList() ?? [];
+            Stamps = stamps is null ? [] : [.. stamps];
         }
     }
 
@@ -27,10 +27,21 @@ public sealed class Envelope
         => new(message, stamps);
 
     public Envelope With(params IStamp[] stamps)
-        => new(Message, [.. Stamps, .. stamps]);
+    {
+        if (stamps is null || stamps.Length == 0)
+            return this;
+
+        return new Envelope(Message, [.. Stamps, .. stamps]);
+    }
 
     public Envelope WithoutAll<TStamp>() where TStamp : IStamp
         => new(Message, Stamps.Where(s => s is not TStamp));
+
+    public Envelope WithoutStampsOfType(Type stampType)
+    {
+        ArgumentNullException.ThrowIfNull(stampType);
+        return new Envelope(Message, Stamps.Where(s => !stampType.IsInstanceOfType(s)));
+    }
 
     public TStamp? Last<TStamp>() where TStamp : class, IStamp
         => Stamps.OfType<TStamp>().LastOrDefault();

@@ -1,4 +1,10 @@
 <Solution>
+  <Folder Name="/docs/">
+    <File Path="docs/components/dependency-injection/autowiring.md" />
+    <File Path="docs/components/dependency-injection/compilation-and-decorators.md" />
+    <File Path="docs/components/dependency-injection/index.md" />
+    <File Path="docs/components/dependency-injection/tags-and-locators.md" />
+  </Folder>
   <Folder Name="/src/" />
   <Folder Name="/src/Bridge/" />
   <Folder Name="/src/Bridge/EntityFrameworkCore/">
@@ -40,6 +46,9 @@
   <Folder Name="/src/Component/Broadcast/">
     <Project Path="src/Component/Broadcast/Orchestra.Component.Broadcast.csproj" />
   </Folder>
+  <Folder Name="/src/Component/Cache/">
+    <Project Path="src/Component/Cache/Orchestra.Component.Cache/Orchestra.Component.Cache.csproj" />
+  </Folder>
   <Folder Name="/src/Component/Clock/">
     <Project Path="src/Component/Clock/Orchestra.Component.Clock.csproj" />
   </Folder>
@@ -58,6 +67,15 @@
   <Folder Name="/src/Component/ExpressionLanguage/">
     <Project Path="src/Component/ExpressionLanguage/Orchestra.Component.ExpressionLanguage.csproj" />
   </Folder>
+  <Folder Name="/src/Component/Filesystem/">
+    <Project Path="src/Component/Orchestra.Component.Filesystem/Orchestra.Component.Filesystem.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Finder/">
+    <Project Path="src/Component/Orchestra.Component.Finder/Orchestra.Component.Finder.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/HttpClient/">
+    <Project Path="src/Component/Orchestra.Component.HttpClient/Orchestra.Component.HttpClient.csproj" />
+  </Folder>
   <Folder Name="/src/Component/HttpFoundation/">
     <Project Path="src/Component/HttpFoundation/Orchestra.Component.HttpFoundation.csproj" />
   </Folder>
@@ -75,6 +93,9 @@
   </Folder>
   <Folder Name="/src/Component/Notifier/">
     <Project Path="src/Component/Notifier/Orchestra.Component.Notifier.csproj" />
+  </Folder>
+  <Folder Name="/src/Component/Process/">
+    <Project Path="src/Component/Orchestra.Component.Process/Orchestra.Component.Process.csproj" />
   </Folder>
   <Folder Name="/src/Component/Routing/">
     <Project Path="src/Component/Routing/Orchestra.Component.Routing.csproj" />
@@ -107,17 +128,26 @@
   <Folder Name="/src/Contracts/Broadcast/">
     <Project Path="src/Contracts/Broadcast/Orchestra.Contracts.Broadcast.csproj" />
   </Folder>
+  <Folder Name="/src/Contracts/Cache/">
+    <Project Path="src/Contracts/Cache/Orchestra.Contracts.Cache/Orchestra.Contracts.Cache.csproj" />
+  </Folder>
   <Folder Name="/src/Contracts/Clock/">
     <Project Path="src/Contracts/Clock/Orchestra.Contracts.Clock.csproj" />
   </Folder>
   <Folder Name="/src/Contracts/Config/">
     <Project Path="src/Contracts/Config/Orchestra.Contracts.Config.csproj" />
   </Folder>
+  <Folder Name="/src/Contracts/Console/">
+    <Project Path="src/Contracts/Orchestra.Contracts.Console/Orchestra.Contracts.Console.csproj" />
+  </Folder>
   <Folder Name="/src/Contracts/EventDispatcher/">
     <Project Path="src/Contracts/EventDispatcher/Orchestra.Contracts.EventDispatcher.csproj" />
   </Folder>
   <Folder Name="/src/Contracts/ExpressionLanguage/">
     <Project Path="src/Contracts/ExpressionLanguage/Orchestra.Contracts.ExpressionLanguage.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/HttpClient/">
+    <Project Path="src/Contracts/ Orchestra.Contracts.HttpClient.csproj  xml/Orchestra.Contracts.HttpClient.csproj" />
   </Folder>
   <Folder Name="/src/Contracts/HttpKernel/">
     <Project Path="src/Contracts/HttpKernel/Orchestra.Contracts.HttpKernel.csproj" />
@@ -133,6 +163,9 @@
   </Folder>
   <Folder Name="/src/Contracts/Notifier/">
     <Project Path="src/Contracts/Notifier/Orchestra.Contracts.Notifier.csproj" />
+  </Folder>
+  <Folder Name="/src/Contracts/Routing/">
+    <Project Path="src/Contracts/Routing/Orchestra.Contracts.Routing/Orchestra.Contracts.Routing.csproj" />
   </Folder>
   <Folder Name="/src/Contracts/Scheduler/">
     <Project Path="src/Contracts/Scheduler/Orchestra.Contracts.Scheduler.csproj" />

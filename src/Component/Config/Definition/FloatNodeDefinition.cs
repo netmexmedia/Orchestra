@@ -33,7 +33,8 @@ public class FloatNodeDefinition(string name, NodeDefinition? parent = null) : S
             value = Default;
         }
 
-        value = ResolveScalarEnv(value);
+        value = ApplySpecialValueReplacements(value);
+        value = ResolveScalarEnvString(value);
 
         if (value is null)
         {

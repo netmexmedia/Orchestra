@@ -1,6 +1,6 @@
 ﻿namespace Orchestra.Component.Console.Exception;
 
-public class MissingInputException : InvalidOperationException, IConsoleException
+public class MissingInputException : RuntimeException
 {
     public string ArgumentName { get; }
 

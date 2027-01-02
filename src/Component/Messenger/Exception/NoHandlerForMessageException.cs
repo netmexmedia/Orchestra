@@ -1,6 +1,6 @@
 ﻿namespace Orchestra.Component.Messenger.Exception;
 
-public sealed class NoHandlerForMessageException : System.Exception, IMessengerException
+public sealed class NoHandlerForMessageException : MessengerException
 {
     public Type MessageType { get; }
 

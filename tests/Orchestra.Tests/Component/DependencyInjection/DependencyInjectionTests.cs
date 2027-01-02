@@ -1,6 +1,6 @@
 ﻿using Orchestra.Component.DependencyInjection;
-using Orchestra.Component.DependencyInjection.Compiler;
 using Orchestra.Component.DependencyInjection.Exception;
+using Orchestra.Component.DependencyInjection.ParameterBag;
 using Orchestra.Contracts.Service;
 using Xunit;
 
@@ -8,191 +8,276 @@ namespace Orchestra.Tests.Component.DependencyInjection;
 
 public class DependencyInjectionTests
 {
-    private interface IGreeter { string Greet(); }
-    private class SimpleGreeter : IGreeter { public string Greet() => "Hello"; }
-    private class AltGreeter : IGreeter { public string Greet() => "Hi"; }
+    private interface IClockStub;
+    private sealed class SystemClockStub : IClockStub;
+    private sealed class FixedClockStub : IClockStub;
 
-    private class DependentService(IGreeter greeter, int count = 5)
+    private interface IGreeter
     {
-        public IGreeter Greeter { get; } = greeter;
-        public int Count { get; } = count;
+        string Greet(string name);
     }
 
-    private class ParamWiredService([Autowire(param: "app.name")] string appName)
+    private sealed class PlainGreeter : IGreeter
     {
-        public string AppName { get; } = appName;
+        public string Greet(string name) => $"Hello, {name}";
     }
 
-    private class EnvWiredService([Autowire(env: "ORCHESTRA_TEST_VAR")] string value)
+    [AsDecorator(typeof(IGreeter), priority: 10)]
+    private sealed class UppercaseGreeterDecorator(IGreeter inner) : IGreeter
     {
-        public string Value { get; } = value;
+        public string Greet(string name) => inner.Greet(name).ToUpperInvariant();
     }
 
-    private class CircularA(CircularB b) { public CircularB B { get; } = b; }
-    private class CircularB(CircularA a) { public CircularA A { get; } = a; }
-
-    private class NoPublicCtor { private NoPublicCtor() { } }
-
-    [AsController]
-    private class SampleController { }
-
-    private class TagCollectorPass : ICompilerPass
+    [AsDecorator(typeof(IGreeter), priority: 20)]
+    private sealed class ExclamationGreeterDecorator(IGreeter inner) : IGreeter
     {
-        public int TaggedCount { get; private set; }
-        public void Process(ContainerBuilder builder)
-            => TaggedCount = builder.FindTaggedServiceIds(ServiceTagNames.Controller).Count();
+        public string Greet(string name) => $"{inner.Greet(name)}!";
+    }
+
+    private interface IAliasMarker;
+
+    [AsAlias(typeof(IAliasMarker))]
+    private sealed class AliasedService : IAliasMarker;
+
+    private sealed class ScopedUnitOfWork : IDisposable
+    {
+        public Guid Id { get; } = Guid.NewGuid();
+        public bool IsDisposed { get; private set; }
+        public void Dispose() => IsDisposed = true;
+    }
+
+    private sealed class SingletonConsumerOfScoped(ScopedUnitOfWork uow)
+    {
+        public ScopedUnitOfWork UnitOfWork { get; } = uow;
+    }
+
+    private sealed class SingletonTargetingScoped([Target("uow")] ScopedUnitOfWork uow)
+    {
+        public ScopedUnitOfWork UnitOfWork { get; } = uow;
+    }
+
+    private sealed class CycleA(CycleB b)
+    {
+        public CycleB B { get; } = b;
+    }
+
+    private sealed class CycleB(CycleA a)
+    {
+        public CycleA A { get; } = a;
+    }
+
+    private interface IHandler
+    {
+        string Name { get; }
+    }
+
+    private sealed class AlphaHandler : IHandler
+    {
+        public string Name => "alpha";
+        public static string GetDefaultIndex() => "alpha_key";
+        public static int GetDefaultPriority() => 5;
+    }
+
+    private sealed class BetaHandler : IHandler
+    {
+        public string Name => "beta";
+        public static string GetDefaultIndex() => "beta_key";
+        public static int GetDefaultPriority() => 20;
+    }
+
+    private sealed class HandlerConsumer(
+        [TaggedIterator("app.handler", defaultIndexMethod: "GetDefaultIndex", defaultPriorityMethod: "GetDefaultPriority")]
+        IReadOnlyDictionary<string, IHandler> keyedHandlers,
+        [TaggedIterator("app.handler", defaultPriorityMethod: "GetDefaultPriority")]
+        IEnumerable<IHandler> orderedHandlers,
+        [AutowireLocator("app.handler", defaultIndexMethod: "GetDefaultIndex")]
+        IServiceLocator<IHandler> locator)
+    {
+        public IReadOnlyDictionary<string, IHandler> KeyedHandlers { get; } = keyedHandlers;
+        public IEnumerable<IHandler> OrderedHandlers { get; } = orderedHandlers;
+        public IServiceLocator<IHandler> Locator { get; } = locator;
+    }
+
+    private sealed class SubscriberConsumer(IServiceLocator<object> locator) : IServiceSubscriber
+    {
+        public IServiceLocator<object> Locator { get; } = locator;
+
+        public static IReadOnlyList<SubscribedService> GetSubscribedServices() =>
+        [
+            new("clock", typeof(IClockStub)),
+            new("optional", typeof(IGreeter), Nullable: true)
+        ];
+    }
+
+    private sealed class ParameterizedService(
+        [Autowire(param: "%app.endpoint%")] Uri endpoint,
+        [Autowire(param: "%app.timeout%")] TimeSpan timeout,
+        [Autowire(param: "%app.launch_date%")] DateOnly launchDate,
+        [Autowire(env: "ORCHESTRA_TEST_MISSING_ENV")] string fallback = "default-env")
+    {
+        public Uri Endpoint { get; } = endpoint;
+        public TimeSpan Timeout { get; } = timeout;
+        public DateOnly LaunchDate { get; } = launchDate;
+        public string Fallback { get; } = fallback;
+    }
+
+    private sealed class StatefulCacheService : IResettable
+    {
+        public int ResetCount { get; private set; }
+        public void Reset() => ResetCount++;
+    }
+
+    private sealed class DisposableResource : IDisposable
+    {
+        public bool Disposed { get; private set; }
+        public void Dispose() => Disposed = true;
     }
 
     [Fact]
-    public void Register_And_Get_Singleton_ReturnsSameInstance()
+    public void Lifetimes_And_Scopes_ManageInstancesAndDisposal()
     {
-        var container = new ContainerBuilder();
-        container.Register<IGreeter, SimpleGreeter>(ServiceLifetime.Singleton);
-        container.Compile();
+        var builder = new ContainerBuilder();
+        builder.Register<SystemClockStub>(ServiceLifetime.Singleton);
+        builder.Register<ScopedUnitOfWork>(ServiceLifetime.Scoped);
+        builder.Register<PlainGreeter>(ServiceLifetime.Transient);
+        builder.Compile();
 
-        var first = container.Get<IGreeter>();
-        var second = container.Get<IGreeter>();
+        var s1 = builder.Get<SystemClockStub>();
+        var s2 = builder.Get<SystemClockStub>();
+        Assert.Same(s1, s2);
 
-        Assert.Same(first, second);
-        Assert.Equal("Hello", first.Greet());
-    }
+        var t1 = builder.Get<PlainGreeter>();
+        var t2 = builder.Get<PlainGreeter>();
+        Assert.NotSame(t1, t2);
 
-    [Fact]
-    public void Register_Transient_ReturnsNewInstanceEachTime()
-    {
-        var container = new ContainerBuilder();
-        container.Register<IGreeter, SimpleGreeter>(ServiceLifetime.Transient);
-        container.Compile();
+        Assert.Throws<CaptiveDependencyException>(() => builder.Get<ScopedUnitOfWork>());
 
-        var first = container.Get<IGreeter>();
-        var second = container.Get<IGreeter>();
-
-        Assert.NotSame(first, second);
-    }
-
-    [Fact]
-    public void TryRegister_DoesNotOverwriteExistingRegistration()
-    {
-        var container = new ContainerBuilder();
-        container.Register<IGreeter, SimpleGreeter>();
-        var result = container.TryRegister<IGreeter, AltGreeter>();
-        container.Compile();
-
-        Assert.Null(result);
-        Assert.Equal("Hello", container.Get<IGreeter>().Greet());
-    }
-
-    [Fact]
-    public void AutoWire_ResolvesDependenciesAndDefaultParameters()
-    {
-        var container = new ContainerBuilder();
-        container.Register<IGreeter, SimpleGreeter>();
-        container.Register<DependentService>();
-        container.Compile();
-
-        var service = container.Get<DependentService>();
-
-        Assert.Equal("Hello", service.Greeter.Greet());
-        Assert.Equal(5, service.Count);
-    }
-
-    [Fact]
-    public void AutoWire_ResolvesParametersAndEnvVariables()
-    {
-        Environment.SetEnvironmentVariable("ORCHESTRA_TEST_VAR", "from-env");
-        try
+        ScopedUnitOfWork scopedInstance;
+        using (var scope = builder.CreateScope())
         {
-            var container = new ContainerBuilder();
-            container.SetParameter("app.name", "Orchestra");
-            container.SetParameter("app.secret", "%env(ORCHESTRA_TEST_VAR)%");
-            container.Register<ParamWiredService>();
-            container.Register<EnvWiredService>();
-            container.Compile();
-
-            Assert.Equal("Orchestra", container.Get<ParamWiredService>().AppName);
-            Assert.Equal("from-env", container.Get<EnvWiredService>().Value);
-            Assert.Equal("from-env", container.GetParameter("app.secret"));
+            var u1 = scope.ServiceProvider.Get<ScopedUnitOfWork>();
+            var u2 = scope.ServiceProvider.Get<ScopedUnitOfWork>();
+            Assert.Same(u1, u2);
+            Assert.False(u1.IsDisposed);
+            scopedInstance = u1;
         }
-        finally
-        {
-            Environment.SetEnvironmentVariable("ORCHESTRA_TEST_VAR", null);
-        }
+
+        Assert.True(scopedInstance.IsDisposed);
     }
 
     [Fact]
-    public void Decorate_WrapsExistingService()
+    public void Compile_DetectsCaptiveDependencies_DirectAndViaTarget()
     {
-        var container = new ContainerBuilder();
-        container.Register<IGreeter, SimpleGreeter>();
-        container.Decorate<IGreeter>((inner, _) => new DecoratedGreeter(inner));
-        container.Compile();
+        var directBuilder = new ContainerBuilder();
+        directBuilder.Register<ScopedUnitOfWork>(ServiceLifetime.Scoped);
+        directBuilder.Register<SingletonConsumerOfScoped>(ServiceLifetime.Singleton);
 
-        Assert.Equal("Hello!", container.Get<IGreeter>().Greet());
-    }
+        var directEx = Assert.Throws<CaptiveDependencyException>(() => directBuilder.Compile());
+        Assert.Equal(typeof(SingletonConsumerOfScoped), directEx.ConsumerType);
+        Assert.Equal(typeof(ScopedUnitOfWork), directEx.ScopedServiceType);
 
-    private class DecoratedGreeter(IGreeter inner) : IGreeter
-    {
-        public string Greet() => inner.Greet() + "!";
-    }
+        var targetedBuilder = new ContainerBuilder();
+        targetedBuilder.Register<ScopedUnitOfWork>(ServiceLifetime.Scoped).Name = "uow";
+        targetedBuilder.Register<SingletonTargetingScoped>(ServiceLifetime.Singleton);
 
-    [Fact]
-    public void SetAlias_ResolvesTargetService()
-    {
-        var container = new ContainerBuilder();
-        container.Register<SimpleGreeter>();
-        container.SetAlias(typeof(IGreeter), typeof(SimpleGreeter));
-        container.Compile();
-
-        Assert.Same(container.Get<SimpleGreeter>(), container.Get<IGreeter>());
+        Assert.Throws<CaptiveDependencyException>(() => targetedBuilder.Compile());
     }
 
     [Fact]
-    public void ScanAssembly_And_CompilerPass_DiscoversTaggedServices()
+    public void Compile_DetectsCircularDependencies()
     {
-        var container = new ContainerBuilder();
-        var pass = new TagCollectorPass();
-        container.AddCompilerPass(pass);
-        container.ScanAssembly(typeof(DependencyInjectionTests).Assembly, t => t == typeof(SampleController));
-        container.Compile();
+        var builder = new ContainerBuilder();
+        builder.Register<CycleA>();
+        builder.Register<CycleB>();
 
-        Assert.True(container.Has(typeof(SampleController)));
-        Assert.Equal(1, pass.TaggedCount);
+        var ex = Assert.Throws<ServiceCircularReferenceException>(() => builder.Compile());
+        Assert.Contains(typeof(CycleA), ex.Path);
+        Assert.Contains(typeof(CycleB), ex.Path);
     }
 
     [Fact]
-    public void MissingService_ThrowsServiceNotFoundException()
+    public void ParameterBag_ResolvesNestedPlaceholders_ConvertsTypes_AndDetectsCycles()
     {
-        var container = new ContainerBuilder();
-        var ex = Assert.Throws<ServiceNotFoundException>(() => container.Get<IGreeter>());
-        Assert.IsAssignableFrom<IDependencyInjectionException>(ex);
+        var builder = new ContainerBuilder();
+        builder.SetParameter("app.host", "api.orchestra.local");
+        builder.SetParameter("app.port", 8443);
+        builder.SetParameter("app.endpoint", "https://%app.host%:%app.port%/v1");
+        builder.SetParameter("app.timeout", "00:00:30");
+        builder.SetParameter("app.launch_date", "2027-01-02");
+        builder.Register<ParameterizedService>();
+        builder.Compile();
+
+        var service = builder.Get<ParameterizedService>();
+        Assert.Equal(new Uri("https://api.orchestra.local:8443/v1"), service.Endpoint);
+        Assert.Equal(TimeSpan.FromSeconds(30), service.Timeout);
+        Assert.Equal(new DateOnly(2027, 1, 2), service.LaunchDate);
+        Assert.Equal("default-env", service.Fallback);
+
+        Assert.Throws<InvalidOperationException>(() => builder.SetParameter("after.compile", "x"));
+
+        var cyclicBag = new ParameterBag();
+        cyclicBag.Set("a", "%b%");
+        cyclicBag.Set("b", "%a%");
+        Assert.Throws<ParameterCircularReferenceException>(() => cyclicBag.Get("a"));
     }
 
     [Fact]
-    public void CircularDependency_ThrowsServiceCircularReferenceException()
+    public void Decorators_And_Aliases_WrapInPriorityOrder()
     {
-        var container = new ContainerBuilder();
-        container.Register<CircularA>();
-        container.Register<CircularB>();
+        var builder = new ContainerBuilder();
+        builder.Register<IGreeter, PlainGreeter>();
+        builder.Register<UppercaseGreeterDecorator>();
+        builder.Register<ExclamationGreeterDecorator>();
+        builder.Register<AliasedService>();
+        builder.Compile();
 
-        var ex = Assert.Throws<ServiceCircularReferenceException>(() => container.Get<CircularA>());
-        Assert.IsAssignableFrom<IDependencyInjectionException>(ex);
+        var greeter = builder.Get<IGreeter>();
+        Assert.Equal("HELLO, WORLD!", greeter.Greet("world"));
+
+        var aliased = builder.Get<IAliasMarker>();
+        Assert.IsType<AliasedService>(aliased);
     }
 
     [Fact]
-    public void MissingParameter_ThrowsParameterNotFoundException()
+    public void TaggedIterator_AutowireLocator_And_ServiceSubscriber_ResolveCorrectly()
     {
-        var container = new ContainerBuilder();
-        var ex = Assert.Throws<ParameterNotFoundException>(() => container.GetParameter("missing.param"));
-        Assert.IsAssignableFrom<IDependencyInjectionException>(ex);
+        var builder = new ContainerBuilder();
+        builder.Register<AlphaHandler>().AddTag("app.handler");
+        builder.Register<BetaHandler>().AddTag("app.handler");
+        builder.Register<HandlerConsumer>();
+        builder.Register<IClockStub, FixedClockStub>();
+        builder.Register<SubscriberConsumer>();
+        builder.Compile();
+
+        var consumer = builder.Get<HandlerConsumer>();
+        Assert.Equal(["beta", "alpha"], consumer.OrderedHandlers.Select(h => h.Name).ToArray());
+        Assert.Equal("alpha", consumer.KeyedHandlers["alpha_key"].Name);
+        Assert.Equal("beta", consumer.KeyedHandlers["beta_key"].Name);
+        Assert.True(consumer.Locator.Has("alpha_key"));
+        Assert.Equal("beta", consumer.Locator.Get("beta_key").Name);
+
+        var subscriber = builder.Get<SubscriberConsumer>();
+        Assert.IsType<FixedClockStub>(subscriber.Locator.Get("clock"));
+        Assert.False(subscriber.Locator.Has("optional"));
+        Assert.Null(subscriber.Locator.Get("optional"));
     }
 
     [Fact]
-    public void UnresolvableConstructor_ThrowsAutowireException()
+    public void ServicesResetter_And_ContainerDisposal_CleanUpState()
     {
-        var container = new ContainerBuilder();
-        container.Register<NoPublicCtor>();
+        var preRegistered = new DisposableResource();
+        var builder = new ContainerBuilder();
+        builder.Register<StatefulCacheService>();
+        builder.RegisterInstance(preRegistered);
+        builder.Compile();
 
-        var ex = Assert.Throws<AutowireException>(() => container.Get<NoPublicCtor>());
-        Assert.IsAssignableFrom<IDependencyInjectionException>(ex);
+        var stateful = builder.Get<StatefulCacheService>();
+        var resetter = builder.Get<IResettable>();
+        resetter.Reset();
+
+        Assert.Equal(1, stateful.ResetCount);
+
+        builder.Dispose();
+        Assert.True(preRegistered.Disposed);
     }
 }

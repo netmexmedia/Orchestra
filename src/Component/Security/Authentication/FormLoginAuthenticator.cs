@@ -1,6 +1,8 @@
 ﻿using Orchestra.Component.HttpFoundation;
+using Orchestra.Component.Security.Authentication.Token;
 using Orchestra.Component.Security.Exception;
 using Orchestra.Contracts.Security;
+using Orchestra.Contracts.Security.Exception;
 
 namespace Orchestra.Component.Security.Authentication;
 
@@ -13,8 +15,12 @@ public sealed class FormLoginAuthenticator(
     ICsrfTokenManager? csrfTokenManager = null,
     string csrfTokenId = "authenticate",
     string csrfParameter = "_csrf_token",
-    IPasswordUpgrader? passwordUpgrader = null) : IAuthenticator
+    IPasswordUpgrader? passwordUpgrader = null,
+    IUserChecker? userChecker = null) : IAuthenticator
 {
+    private static readonly string DummyHash =
+        new Hasher.Pbkdf2PasswordHasher(iterations: 10_000).Hash("orchestra_dummy_password_timing_guard");
+
     public bool Supports(Request request)
         => request.IsMethod(HttpMethods.Post)
            && string.Equals(request.PathInfo, checkPath, StringComparison.OrdinalIgnoreCase)
@@ -38,17 +44,26 @@ public sealed class FormLoginAuthenticator(
         var password = request.Post.Get<string>(passwordParameter);
 
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
-            throw new AuthenticationException("Missing username or password.");
+            throw new BadCredentialsException("Missing username or password.");
 
-        var user = await userProvider.LoadUserByIdentifierAsync(username, cancellationToken)
-                   ?? throw new AuthenticationException("Invalid credentials.");
+        var user = await userProvider.LoadUserByIdentifierAsync(username, cancellationToken);
+        if (user is null)
+        {
+            hasherFactory.GetPasswordHasher(typeof(IUser)).Verify(DummyHash, password);
+            throw new BadCredentialsException("Invalid credentials.");
+        }
+
+        userChecker?.CheckPreAuth(user);
 
         if (user is not IPasswordAuthenticatedUser pwdUser || string.IsNullOrEmpty(pwdUser.Password))
-            throw new AuthenticationException("User does not support password authentication.");
+        {
+            hasherFactory.GetPasswordHasher(user).Verify(DummyHash, password);
+            throw new BadCredentialsException("User does not support password authentication.");
+        }
 
         var hasher = hasherFactory.GetPasswordHasher(user);
         if (!hasher.Verify(pwdUser.Password, password))
-            throw new AuthenticationException("Invalid credentials.");
+            throw new BadCredentialsException("Invalid credentials.");
 
         if (passwordUpgrader is not null && hasher.NeedsRehash(pwdUser.Password))
         {
@@ -56,6 +71,10 @@ public sealed class FormLoginAuthenticator(
             await passwordUpgrader.UpgradePasswordAsync(pwdUser, newHash, cancellationToken);
         }
 
+        userChecker?.CheckPostAuth(user);
         return user;
     }
+
+    public IToken CreateToken(IUser user, string firewallName)
+        => new UsernamePasswordToken(user, firewallName, user.Roles);
 }

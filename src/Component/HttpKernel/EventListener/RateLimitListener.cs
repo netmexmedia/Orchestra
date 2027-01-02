@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using System.Globalization;
 using System.Reflection;
 using Orchestra.Component.EventDispatcher;
 using Orchestra.Component.HttpKernel.Attribute;
@@ -7,10 +8,12 @@ using Orchestra.Component.HttpKernel.Exception;
 
 namespace Orchestra.Component.HttpKernel.EventListener;
 
-public class RateLimitListener : IEventSubscriber
+public class RateLimitListener(TimeProvider? timeProvider = null) : IEventSubscriber
 {
     private sealed record WindowEntry(int Count, DateTimeOffset ResetAt);
     private readonly ConcurrentDictionary<string, WindowEntry> _windows = new();
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
+    private int _requestCounter;
 
     public IEnumerable<EventSubscription> GetSubscribedEvents()
     {
@@ -25,13 +28,18 @@ public class RateLimitListener : IEventSubscriber
 
         if (limitAttr is null) return;
 
+        var now = _timeProvider.GetUtcNow();
+        if (Interlocked.Increment(ref _requestCounter) % 256 == 0)
+        {
+            PruneExpired(now);
+        }
+
         var clientKey = @event.Request.Headers.Get<string>(HttpKernelHeaders.ApiToken)
                         ?? @event.Request.Headers.Get<string>(HttpKernelHeaders.ForwardedFor)
                         ?? @event.Request.ClientIp
                         ?? "anonymous";
 
-        var bucketKey = $"{@event.ControllerInstance.GetType().Name}.{@event.ControllerMethod.Name}:{clientKey}";
-        var now = DateTimeOffset.UtcNow;
+        var bucketKey = $"{@event.ControllerInstance.GetType().FullName}.{@event.ControllerMethod.Name}:{clientKey}";
 
         var updated = _windows.AddOrUpdate(
             bucketKey,
@@ -56,8 +64,21 @@ public class RateLimitListener : IEventSubscriber
     {
         if (@event.Request.Attributes.Has(HttpKernelAttributes.RateLimitLimit))
         {
-            @event.Response.Headers.Set(HttpKernelHeaders.RateLimitLimit, @event.Request.Attributes.Get(HttpKernelAttributes.RateLimitLimit));
-            @event.Response.Headers.Set(HttpKernelHeaders.RateLimitRemaining, @event.Request.Attributes.Get(HttpKernelAttributes.RateLimitRemaining));
+            var limit = @event.Request.Attributes.Get<int>(HttpKernelAttributes.RateLimitLimit);
+            var remaining = @event.Request.Attributes.Get<int>(HttpKernelAttributes.RateLimitRemaining);
+            @event.Response.Headers.Set(HttpKernelHeaders.RateLimitLimit, limit.ToString(CultureInfo.InvariantCulture));
+            @event.Response.Headers.Set(HttpKernelHeaders.RateLimitRemaining, remaining.ToString(CultureInfo.InvariantCulture));
+        }
+    }
+
+    private void PruneExpired(DateTimeOffset now)
+    {
+        foreach (var (key, entry) in _windows)
+        {
+            if (entry.ResetAt <= now)
+            {
+                _windows.TryRemove(key, out _);
+            }
         }
     }
 }

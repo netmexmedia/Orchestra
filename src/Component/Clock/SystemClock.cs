@@ -1,5 +1,5 @@
-﻿using Orchestra.Contracts.Clock;
-using InvalidTimeZoneException = Orchestra.Component.Clock.Exception.InvalidTimeZoneException;
+﻿using Orchestra.Component.Clock.Internal;
+using Orchestra.Contracts.Clock;
 
 namespace Orchestra.Component.Clock;
 
@@ -8,7 +8,7 @@ public class SystemClock(TimeZoneInfo? timeZone = null) : IClock
     private readonly TimeZoneInfo _tz = timeZone ?? TimeZoneInfo.Utc;
 
     public SystemClock(string timeZoneId)
-        : this(ResolveTimeZone(timeZoneId))
+        : this(TimeZoneResolver.Resolve(timeZoneId))
     {
     }
 
@@ -16,20 +16,23 @@ public class SystemClock(TimeZoneInfo? timeZone = null) : IClock
 
     public DateTimeOffset Now => TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, _tz);
 
+    public DateTimeOffset UtcNow => DateTimeOffset.UtcNow;
+
     public Task SleepAsync(TimeSpan duration, CancellationToken cancellationToken = default)
-        => Task.Delay(duration, cancellationToken);
-
-    private static TimeZoneInfo ResolveTimeZone(string timeZoneId)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(timeZoneId);
-
-        try
-        {
-            return TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-        }
-        catch (TimeZoneNotFoundException ex)
-        {
-            throw new InvalidTimeZoneException(timeZoneId, ex);
-        }
+        ArgumentOutOfRangeException.ThrowIfLessThan(duration, TimeSpan.Zero);
+        return Task.Delay(duration, cancellationToken);
     }
+
+    public Task SleepAsync(double seconds, CancellationToken cancellationToken = default)
+        => SleepAsync(TimeSpan.FromSeconds(seconds), cancellationToken);
+
+    public IClock WithTimeZone(TimeZoneInfo timeZone)
+    {
+        ArgumentNullException.ThrowIfNull(timeZone);
+        return new SystemClock(timeZone);
+    }
+
+    public IClock WithTimeZone(string timeZoneId)
+        => new SystemClock(TimeZoneResolver.Resolve(timeZoneId));
 }

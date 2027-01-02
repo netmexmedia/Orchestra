@@ -12,4 +12,5 @@ public static class ServiceTagAttributes
     public const string Interval = "interval";
     public const string Key = "key";
     public const string Index = "index";
+    public const string ResetMethod = "method";
 }

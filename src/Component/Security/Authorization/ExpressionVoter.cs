@@ -1,13 +1,17 @@
-﻿using Orchestra.Component.Security.Core;
+﻿using System.Text.RegularExpressions;
+using Orchestra.Component.Security.Core;
 using Orchestra.Contracts.ExpressionLanguage;
 using Orchestra.Contracts.Security;
 
 namespace Orchestra.Component.Security.Authorization;
 
-public sealed class ExpressionVoter(
+public sealed partial class ExpressionVoter(
     IExpressionLanguage expressionLanguage,
     RoleHierarchy? hierarchy = null) : IVoter
 {
+    [GeneratedRegex(@"\b(user|subject|roles|is_authenticated)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex VariableIdentifierRegex();
+
     public VoteResult Vote(IUser? user, object? subject, IEnumerable<string> attributes)
     {
         var result = VoteResult.Abstain;
@@ -41,11 +45,23 @@ public sealed class ExpressionVoter(
     }
 
     private static bool LooksLikeExpression(string attribute)
-        => !attribute.StartsWith(SecurityKeys.RolePrefix, StringComparison.OrdinalIgnoreCase)
-           && !string.Equals(attribute, SecurityKeys.PublicAccess, StringComparison.OrdinalIgnoreCase)
-           && !string.Equals(attribute, SecurityKeys.IsAuthenticatedFully, StringComparison.OrdinalIgnoreCase)
-           && !string.Equals(attribute, SecurityKeys.IsAuthenticatedRemembered, StringComparison.OrdinalIgnoreCase)
-           && (attribute.Contains('(') || attribute.Contains("==") || attribute.Contains("!=") ||
-               attribute.Contains("&&") || attribute.Contains("||") || attribute.Contains(" and ", StringComparison.OrdinalIgnoreCase) ||
-               attribute.Contains(" or ", StringComparison.OrdinalIgnoreCase) || attribute.Contains("user") || attribute.Contains("subject"));
+    {
+        if (attribute.StartsWith(SecurityKeys.RolePrefix, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(attribute, SecurityKeys.PublicAccess, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(attribute, SecurityKeys.IsAuthenticatedFully, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(attribute, SecurityKeys.IsAuthenticatedRemembered, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(attribute, SecurityKeys.IsAuthenticated, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return attribute.Contains('(')
+               || attribute.Contains("==")
+               || attribute.Contains("!=")
+               || attribute.Contains("&&")
+               || attribute.Contains("||")
+               || attribute.Contains(" and ", StringComparison.OrdinalIgnoreCase)
+               || attribute.Contains(" or ", StringComparison.OrdinalIgnoreCase)
+               || VariableIdentifierRegex().IsMatch(attribute);
+    }
 }

@@ -41,8 +41,8 @@ public class KernelBrowser(IHttpKernel kernel)
             Method = method.ToUpperInvariant(),
             PathInfo = pathInfo,
             Content = content,
-            Query = new ParameterBag(queryDict),
-            Headers = new ParameterBag(headerDict)
+            Query = new InputBag(queryDict),
+            Headers = new HeaderBag(headerDict)
         };
 
         return SendAsync(request);

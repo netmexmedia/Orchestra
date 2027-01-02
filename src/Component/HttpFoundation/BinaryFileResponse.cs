@@ -89,13 +89,9 @@ public class BinaryFileResponse : Response
         if (!string.IsNullOrWhiteSpace(fileName))
             DownloadFileName = fileName;
 
-        var mode = disposition == ContentDisposition.Inline ? "inline" : "attachment";
-        var asciiFallback = SanitizeAsciiFileName(DownloadFileName);
-        var encodedUtf8 = Uri.EscapeDataString(DownloadFileName);
-
         Headers.Set(
             HttpHeaders.ContentDisposition,
-            $"{mode}; filename=\"{asciiFallback}\"; filename*=UTF-8''{encodedUtf8}");
+            HeaderUtils.MakeDisposition(disposition, DownloadFileName));
     }
 
     public Stream OpenReadStream() => File.OpenRead();
@@ -118,19 +114,9 @@ public class BinaryFileResponse : Response
             ? mime
             : MediaTypes.ApplicationOctetStream;
 
-    private static string SanitizeAsciiFileName(string name)
-    {
-        var sb = new StringBuilder(name.Length);
-        foreach (var ch in name)
-        {
-            sb.Append(ch is >= (char)0x20 and <= (char)0x7E and not '"' and not '\\' ? ch : '_');
-        }
-        return sb.ToString();
-    }
-
     private static string ComputeETag(FileInfo file)
     {
-        var raw = $"{file.FullName}:{file.Length}:{file.LastWriteTimeUtc.Ticks}";
+        var raw = $"{file.Name}:{file.Length}:{file.LastWriteTimeUtc.Ticks}";
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(raw));
         return $"\"{Convert.ToHexString(hash[..16]).ToLowerInvariant()}\"";
     }

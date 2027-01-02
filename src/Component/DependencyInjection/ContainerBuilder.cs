@@ -1,74 +1,121 @@
-﻿using System.Reflection;
+﻿using System.Collections.Immutable;
+using System.Reflection;
 using Orchestra.Component.DependencyInjection.Compiler;
 using Orchestra.Component.DependencyInjection.Exception;
-using Orchestra.Contracts.Messenger;
-using Orchestra.Contracts.Scheduler;
+using Orchestra.Component.DependencyInjection.ParameterBag;
+using Orchestra.Component.DependencyInjection.Scope;
 using Orchestra.Contracts.Service;
 
 namespace Orchestra.Component.DependencyInjection;
 
-public class ContainerBuilder : IOrchestraContainer
+public class ContainerBuilder : IOrchestraContainer, IServiceScopeFactory, IDisposable, IAsyncDisposable
 {
-    private const string CommandAttributeTypeName = "Orchestra.Component.Console.Attribute.AsCommandAttribute";
+    private sealed record DecoratorEntry(Type? DecoratorType, int Priority, int Order, Func<object, IOrchestraContainer, ImmutableStack<Type>, Type?, object> Factory);
+    private sealed record CompilerPassEntry(PassConfigType Phase, int Priority, int Order, ICompilerPass Pass);
+    private sealed record ResolutionFrame(ServiceScope? Scope, ImmutableStack<Type> Chain, Type? ActiveSingleton);
 
-    private sealed record DecoratorEntry(int Priority, int Order, Func<object, IOrchestraContainer, object> Factory);
+    private static readonly AsyncLocal<ResolutionFrame?> CurrentResolution = new();
 
     private readonly Dictionary<Type, ServiceDefinition> _definitions = new();
     private readonly Dictionary<Type, List<DecoratorEntry>> _decorators = new();
     private readonly List<AutoconfigurationRule> _autoconfigurationRules = [];
-    private readonly Dictionary<string, object?> _parameters = new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<ICompilerPass> _compilerPasses = [];
-    private readonly HashSet<Type> _resolving = [];
+    private readonly List<Action<ServiceDefinition>> _attributeAutoconfigurators = [];
+    private IParameterBag _parameterBag = new ParameterBag.ParameterBag();
+    private readonly List<CompilerPassEntry> _compilerPasses = [];
     private readonly HashSet<ServiceDefinition> _autoconfiguredDefinitions = [];
+    private readonly HashSet<Type> _attributeAliasesProcessed = [];
+    private readonly HashSet<Type> _attributeDecoratorsProcessed = [];
+    private readonly List<object> _rootDisposables = [];
+    private readonly Lock _rootLock = new();
+    private readonly Lock _compileLock = new();
+    private readonly AutowireResolver _autowireResolver;
+
     private int _decoratorSequence;
+    private int _passSequence;
     private bool _isCompiled;
+    private int _disposed;
+
+    public ContainerBuilder()
+    {
+        _autowireResolver = new AutowireResolver(this);
+        RegisterDefaultContractAttributes();
+    }
 
     public IReadOnlyDictionary<Type, ServiceDefinition> Definitions => _definitions;
+    public IParameterBag ParameterBag => _parameterBag;
+    public bool IsCompiled => _isCompiled;
 
-    public bool HasParameter(string name) => _parameters.ContainsKey(name);
+    public bool HasParameter(string name) => _parameterBag.Has(name);
 
-    public void SetParameter(string name, object? value) => _parameters[name] = value;
-
-    public object? GetParameter(string name)
+    public void SetParameter(string name, object? value)
     {
-        if (!_parameters.TryGetValue(name, out var value))
-            throw new ParameterNotFoundException(name);
-
-        return value is string str ? ResolveEnvPlaceholders(str) : value;
+        ThrowIfCompiledOrDisposed();
+        _parameterBag.Set(name, value);
     }
+
+    public object? GetParameter(string name) => _parameterBag.Get(name);
 
     public AutoconfigurationRule RegisterForAutoconfiguration<TInterface>()
     {
+        ThrowIfCompiledOrDisposed();
         var rule = new AutoconfigurationRule(typeof(TInterface));
         _autoconfigurationRules.Add(rule);
         return rule;
     }
 
+    public void RegisterAttributeForAutoconfiguration<TAttribute>(
+        Action<ServiceDefinition, TAttribute> configurator)
+        where TAttribute : Attribute
+    {
+        ThrowIfCompiledOrDisposed();
+        ArgumentNullException.ThrowIfNull(configurator);
+
+        _attributeAutoconfigurators.Add(def =>
+        {
+            foreach (var attr in def.ImplementationType.GetCustomAttributes<TAttribute>(inherit: true))
+            {
+                configurator(def, attr);
+            }
+        });
+    }
+
     public ServiceDefinition Register<TService, TImplementation>(ServiceLifetime lifetime = ServiceLifetime.Singleton)
         where TImplementation : class, TService
-    {
-        var def = new ServiceDefinition(typeof(TService), typeof(TImplementation), lifetime);
-        _definitions[typeof(TService)] = def;
-        return def;
-    }
+        => Register(typeof(TService), typeof(TImplementation), lifetime);
 
     public ServiceDefinition Register<TImplementation>(ServiceLifetime lifetime = ServiceLifetime.Singleton)
         where TImplementation : class
         => Register<TImplementation, TImplementation>(lifetime);
 
+    public ServiceDefinition Register(
+        Type serviceType,
+        Type implementationType,
+        ServiceLifetime lifetime = ServiceLifetime.Singleton)
+    {
+        ThrowIfCompiledOrDisposed();
+        var def = new ServiceDefinition(serviceType, implementationType, lifetime);
+        _definitions[serviceType] = def;
+        return def;
+    }
+
     public ServiceDefinition RegisterInstance<TService>(TService instance) where TService : notnull
     {
+        ThrowIfCompiledOrDisposed();
         var def = new ServiceDefinition(typeof(TService), instance.GetType(), ServiceLifetime.Singleton)
         {
             Instance = instance
         };
         _definitions[typeof(TService)] = def;
+        TrackRootDisposable(instance);
         return def;
     }
 
-    public ServiceDefinition Register<TService>(Func<IOrchestraContainer, TService> factory, ServiceLifetime lifetime = ServiceLifetime.Singleton)
+    public ServiceDefinition Register<TService>(
+        Func<IOrchestraContainer, TService> factory,
+        ServiceLifetime lifetime = ServiceLifetime.Singleton)
         where TService : class
     {
+        ThrowIfCompiledOrDisposed();
         var def = new ServiceDefinition(typeof(TService), typeof(TService), lifetime)
         {
             Factory = c => factory(c)
@@ -85,46 +132,52 @@ public class ContainerBuilder : IOrchestraContainer
         where TImplementation : class
         => Has(typeof(TImplementation)) ? null : Register<TImplementation>(lifetime);
 
+    public ServiceDefinition? TryRegister<TService>(
+        Func<IOrchestraContainer, TService> factory,
+        ServiceLifetime lifetime = ServiceLifetime.Singleton)
+        where TService : class
+        => Has(typeof(TService)) ? null : Register(factory, lifetime);
+
     public ServiceDefinition? TryRegisterInstance<TService>(TService instance) where TService : notnull
         => Has(typeof(TService)) ? null : RegisterInstance(instance);
 
     public void SetAlias(Type aliasType, Type targetType)
     {
+        ThrowIfCompiledOrDisposed();
         var lifetime = _definitions.TryGetValue(targetType, out var targetDef)
             ? targetDef.Lifetime
             : ServiceLifetime.Singleton;
 
-        var def = new ServiceDefinition(aliasType, targetType, lifetime)
+        _definitions[aliasType] = new ServiceDefinition(aliasType, targetType, lifetime)
         {
             Factory = c => c.Get(targetType)
         };
-        _definitions[aliasType] = def;
     }
 
     public void Decorate<TService>(Func<TService, IOrchestraContainer, TService> decorator, int priority = 0)
         where TService : class
     {
+        ThrowIfCompiledOrDisposed();
         if (!_definitions.TryGetValue(typeof(TService), out var innerDef))
             throw new ServiceNotFoundException(typeof(TService), $"Cannot decorate \"{typeof(TService).FullName}\": service is not registered.");
 
-        if (!_decorators.TryGetValue(typeof(TService), out var entries))
-        {
-            entries = [];
-            _decorators[typeof(TService)] = entries;
-        }
-
-        entries.Add(new DecoratorEntry(
-            priority,
-            _decoratorSequence++,
-            (inner, container) => decorator((TService)inner, container)));
-
+        AddDecoratorEntry(typeof(TService), decoratorType: null, priority, (inner, container, _, _) => decorator((TService)inner, container));
         innerDef.Instance = null;
     }
 
-    public void AddCompilerPass(ICompilerPass pass) => _compilerPasses.Add(pass);
+    public void AddCompilerPass(
+        ICompilerPass pass,
+        PassConfigType phase = PassConfigType.BeforeOptimization,
+        int priority = 0)
+    {
+        ThrowIfCompiledOrDisposed();
+        ArgumentNullException.ThrowIfNull(pass);
+        _compilerPasses.Add(new CompilerPassEntry(phase, priority, _passSequence++, pass));
+    }
 
     public void ScanAssembly(Assembly assembly, Func<Type, bool>? filter = null)
     {
+        ThrowIfCompiledOrDisposed();
         var types = assembly.GetTypes()
             .Where(t => t is { IsClass: true, IsAbstract: false, IsGenericTypeDefinition: false });
 
@@ -136,8 +189,7 @@ public class ContainerBuilder : IOrchestraContainer
             if (!_definitions.ContainsKey(type))
             {
                 var def = new ServiceDefinition(type, type, ServiceLifetime.Singleton);
-                ApplyAutoConfigurationTags(type, def);
-                ApplyAutoconfigurationRules(def);
+                ApplyAutoconfiguration(def);
                 _definitions[type] = def;
             }
         }
@@ -147,7 +199,7 @@ public class ContainerBuilder : IOrchestraContainer
     {
         foreach (var def in _definitions.Values)
         {
-            foreach (var tag in def.Tags.Where(t => t.Name == tagName))
+            foreach (var tag in def.Tags.Where(t => string.Equals(t.Name, tagName, StringComparison.Ordinal)))
             {
                 yield return (def, tag);
             }
@@ -156,448 +208,382 @@ public class ContainerBuilder : IOrchestraContainer
 
     public void Compile()
     {
-        if (_isCompiled) return;
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        if (_isCompiled)
+            return;
 
-        RegisterInstance<IOrchestraContainer>(this);
-        RegisterInstance(this);
-
-        foreach (var def in _definitions.Values)
+        lock (_compileLock)
         {
-            ApplyAutoconfigurationRules(def);
-        }
+            if (_isCompiled)
+                return;
 
-        foreach (var pass in _compilerPasses)
-        {
-            pass.Process(this);
-        }
+            RegisterInstance<IOrchestraContainer>(this);
+            RegisterInstance(this);
+            RegisterInstance<IServiceScopeFactory>(this);
 
-        _isCompiled = true;
+            ProcessDefinitionsAutoconfigurationAndAttributes();
+
+            foreach (var pass in _compilerPasses
+                         .OrderBy(p => p.Phase)
+                         .ThenByDescending(p => p.Priority)
+                         .ThenBy(p => p.Order)
+                         .Select(p => p.Pass)
+                         .ToList())
+            {
+                pass.Process(this);
+            }
+
+            ProcessDefinitionsAutoconfigurationAndAttributes();
+
+            TryRegister<ServicesResetter>(ServiceLifetime.Singleton);
+            if (_definitions.TryGetValue(typeof(ServicesResetter), out var resetterDef) && resetterDef.Factory is null)
+            {
+                resetterDef.Factory = _ => ServicesResetter.FromContainer(this);
+                TryRegister<IResettable>(c => c.Get<ServicesResetter>(), ServiceLifetime.Singleton);
+            }
+
+            new ValidateScopesPass().Process(this);
+            new CheckCircularReferencesPass().Process(this);
+
+            _parameterBag = new FrozenParameterBag(_parameterBag.All);
+            _isCompiled = true;
+        }
     }
 
-    public bool Has(Type serviceType) => _definitions.ContainsKey(serviceType);
+    public IServiceScope CreateScope()
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        return new ServiceScope(this);
+    }
+
+    public bool Has(Type serviceType)
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        return _definitions.ContainsKey(serviceType);
+    }
 
     public T Get<T>() where T : notnull => (T)Get(typeof(T));
 
     public object Get(Type serviceType)
     {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        var ambient = CurrentResolution.Value;
+        return ResolveInScope(
+            serviceType,
+            ambient?.Scope,
+            ambient?.Chain ?? ImmutableStack<Type>.Empty,
+            ambient?.ActiveSingleton);
+    }
+
+    internal object ResolveIsolated(Type serviceType)
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        var ambient = CurrentResolution.Value;
+        return ResolveInScope(
+            serviceType,
+            ambient?.Scope,
+            ImmutableStack<Type>.Empty,
+            activeSingleton: null);
+    }
+
+    internal object ResolveFromScopeContainer(Type serviceType, ServiceScope scope)
+    {
+        var ambient = CurrentResolution.Value;
+        return ResolveInScope(
+            serviceType,
+            scope,
+            ambient?.Chain ?? ImmutableStack<Type>.Empty,
+            ambient?.ActiveSingleton);
+    }
+
+    internal IEnumerable<Type> GetDirectConstructorDependencies(ServiceDefinition def)
+        => _autowireResolver.GetDirectConstructorDependencies(def);
+
+    internal IEnumerable<Type> GetDecoratorDependencies(Type decoratedServiceType)
+    {
+        if (!_decorators.TryGetValue(decoratedServiceType, out var entries))
+            yield break;
+
+        foreach (var entry in entries)
+        {
+            if (entry.DecoratorType is null)
+                continue;
+
+            foreach (var dep in _autowireResolver.GetDecoratorDependencies(entry.DecoratorType, decoratedServiceType))
+                yield return dep;
+        }
+    }
+
+    internal object ResolveInScope(
+        Type serviceType,
+        ServiceScope? scope,
+        ImmutableStack<Type> resolutionChain,
+        Type? activeSingleton)
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+
         if (!_definitions.TryGetValue(serviceType, out var def))
             throw new ServiceNotFoundException(serviceType);
 
-        if (def.Lifetime == ServiceLifetime.Singleton && def.Instance is not null)
-            return def.Instance;
+        if (def.Lifetime == ServiceLifetime.Scoped)
+        {
+            if (activeSingleton is not null)
+                throw new CaptiveDependencyException(activeSingleton, serviceType);
 
-        if (!_resolving.Add(serviceType))
-            throw new ServiceCircularReferenceException(serviceType);
+            if (scope is null)
+                throw new CaptiveDependencyException(serviceType);
 
+            return scope.GetOrAddScoped(serviceType, () =>
+                CreateInstance(def, scope, resolutionChain, activeSingleton: null));
+        }
+
+        if (def.Lifetime == ServiceLifetime.Singleton)
+        {
+            if (def.Instance is not null)
+                return def.Instance;
+
+            lock (def.SyncRoot)
+            {
+                if (def.Instance is not null)
+                    return def.Instance;
+
+                var instance = CreateInstance(def, scope: null, resolutionChain, activeSingleton: serviceType);
+                def.Instance = instance;
+                TrackRootDisposable(instance);
+                return instance;
+            }
+        }
+
+        var created = CreateInstance(def, scope, resolutionChain, activeSingleton);
+        if (scope is not null)
+            scope.TrackDisposable(created);
+        else
+            TrackRootDisposable(created);
+
+        return created;
+    }
+
+    private object CreateInstance(
+        ServiceDefinition def,
+        ServiceScope? scope,
+        ImmutableStack<Type> resolutionChain,
+        Type? activeSingleton)
+    {
+        if (resolutionChain.Contains(def.ServiceType))
+        {
+            var cycle = resolutionChain.Reverse().Append(def.ServiceType).ToList();
+            throw new ServiceCircularReferenceException(def.ServiceType, cycle);
+        }
+
+        var nextChain = resolutionChain.Push(def.ServiceType);
+        IOrchestraContainer effectiveContainer = scope is not null ? scope : this;
+
+        Func<IOrchestraContainer, object> factory = def.Factory is not null
+            ? def.Factory
+            : _ => _autowireResolver.AutoWire(def, scope, nextChain, activeSingleton);
+
+        if (_decorators.TryGetValue(def.ServiceType, out var decorators) && decorators.Count > 0)
+        {
+            foreach (var entry in decorators.OrderBy(d => d.Priority).ThenBy(d => d.Order))
+            {
+                var currentFactory = factory;
+                var decoratorFactory = entry.Factory;
+                factory = c => decoratorFactory(currentFactory(c), c, nextChain, activeSingleton);
+            }
+        }
+
+        var previousFrame = CurrentResolution.Value;
+        CurrentResolution.Value = new ResolutionFrame(scope, nextChain, activeSingleton);
         try
         {
-            Func<IOrchestraContainer, object> factory = def.Factory is not null
-                ? def.Factory
-                : _ => AutoWire(def.ImplementationType);
-
-            if (_decorators.TryGetValue(serviceType, out var decorators) && decorators.Count > 0)
-            {
-                foreach (var entry in decorators.OrderBy(d => d.Priority).ThenBy(d => d.Order))
-                {
-                    var currentFactory = factory;
-                    var decoratorFactory = entry.Factory;
-                    factory = c => decoratorFactory(currentFactory(c), c);
-                }
-            }
-
-            var instance = factory(this);
-
-            if (def.Lifetime == ServiceLifetime.Singleton)
-                def.Instance = instance;
-
-            return instance;
+            return factory(effectiveContainer);
         }
         finally
         {
-            _resolving.Remove(serviceType);
+            CurrentResolution.Value = previousFrame;
         }
     }
 
-    private void ApplyAutoconfigurationRules(ServiceDefinition def)
+    private void ProcessDefinitionsAutoconfigurationAndAttributes()
     {
-        if (_autoconfigurationRules.Count == 0 || !_autoconfiguredDefinitions.Add(def))
-            return;
-
-        foreach (var rule in _autoconfigurationRules)
+        foreach (var def in _definitions.Values.ToList())
         {
-            rule.ApplyTo(def);
+            ApplyAutoconfiguration(def);
+            ApplyClassAliases(def);
+        }
+
+        foreach (var def in _definitions.Values.ToList())
+        {
+            ApplyClassDecorators(def);
         }
     }
 
-    private static void ApplyAutoConfigurationTags(Type type, ServiceDefinition def)
+    private void RegisterDefaultContractAttributes()
     {
-        if (type.GetCustomAttribute<AsControllerAttribute>() is not null)
-        {
-            def.AddTag(ServiceTagNames.Controller);
-        }
+        RegisterForAutoconfiguration<IResettable>()
+            .AddTag(ServiceTagNames.Reset);
 
-        foreach (var listenerAttr in type.GetCustomAttributes<AsEventListenerAttribute>())
+        RegisterAttributeForAutoconfiguration<AsControllerAttribute>((def, _) =>
+        {
+            if (!def.HasTag(ServiceTagNames.Controller))
+                def.AddTag(ServiceTagNames.Controller);
+        });
+
+        RegisterAttributeForAutoconfiguration<AsEventListenerAttribute>((def, attr) =>
         {
             def.AddTag(ServiceTagNames.EventListener, new Dictionary<string, object?>
             {
-                [ServiceTagAttributes.Event] = listenerAttr.EventType,
-                [ServiceTagAttributes.Method] = listenerAttr.Method,
-                [ServiceTagAttributes.Priority] = listenerAttr.Priority
+                [ServiceTagAttributes.Event] = attr.EventType,
+                [ServiceTagAttributes.Method] = attr.Method,
+                [ServiceTagAttributes.Priority] = attr.Priority
             });
-        }
+        });
 
-        var cmdAttr = type.GetCustomAttributes(inherit: false)
-            .FirstOrDefault(a => a.GetType().FullName == CommandAttributeTypeName);
-        if (cmdAttr is not null)
+        RegisterAttributeForAutoconfiguration<AutoconfigureAttribute>((def, attr) =>
         {
-            var cmdType = cmdAttr.GetType();
-            def.AddTag(ServiceTagNames.ConsoleCommand, new Dictionary<string, object?>
-            {
-                [ServiceTagAttributes.Name] = cmdType.GetProperty("Name")?.GetValue(cmdAttr),
-                [ServiceTagAttributes.Description] = cmdType.GetProperty("Description")?.GetValue(cmdAttr)
-            });
-        }
+            def.IsLazy = attr.Lazy;
+            if (!attr.Shared)
+                def.Lifetime = ServiceLifetime.Transient;
 
-        foreach (var handlerAttr in type.GetCustomAttributes<AsMessageHandlerAttribute>())
-        {
-            def.AddTag(ServiceTagNames.MessageHandler, new Dictionary<string, object?>
+            foreach (var tag in attr.Tags)
             {
-                [ServiceTagAttributes.Message] = handlerAttr.MessageType,
-                [ServiceTagAttributes.Method] = handlerAttr.Method,
-                [ServiceTagAttributes.Priority] = handlerAttr.Priority,
-                [ServiceTagAttributes.Async] = handlerAttr.Async
-            });
-        }
-
-        foreach (var taskAttr in type.GetCustomAttributes<AsPeriodicTaskAttribute>())
-        {
-            def.AddTag(ServiceTagNames.PeriodicTask, new Dictionary<string, object?>
-            {
-                [ServiceTagAttributes.Interval] = taskAttr.EverySeconds,
-                [ServiceTagAttributes.Description] = taskAttr.Description
-            });
-        }
+                if (!def.HasTag(tag))
+                    def.AddTag(tag);
+            }
+        });
     }
 
-    private object AutoWire(Type implementationType)
+    private void ApplyAutoconfiguration(ServiceDefinition def)
     {
-        var constructors = implementationType.GetConstructors(BindingFlags.Public | BindingFlags.Instance);
-        if (constructors.Length == 0)
-        {
-            throw new AutowireException(
-                implementationType,
-                $"Cannot auto-wire \"{implementationType.FullName}\": no public constructor found.");
-        }
+        if (!def.IsAutoconfigured || !_autoconfiguredDefinitions.Add(def))
+            return;
 
-        var ctor = constructors.OrderByDescending(c => c.GetParameters().Length).First();
-        var parameters = ctor.GetParameters();
-        var args = new object?[parameters.Length];
+        foreach (var rule in _autoconfigurationRules)
+            rule.ApplyTo(def);
 
-        for (var i = 0; i < parameters.Length; i++)
-        {
-            var param = parameters[i];
-            var autowire = param.GetCustomAttribute<AutowireAttribute>();
-            var taggedIterator = param.GetCustomAttribute<TaggedIteratorAttribute>();
-            var autowireLocator = param.GetCustomAttribute<AutowireLocatorAttribute>();
-
-            if (taggedIterator is not null)
-            {
-                args[i] = ResolveTaggedIterator(implementationType, param, taggedIterator);
-            }
-            else if (autowireLocator is not null)
-            {
-                args[i] = ResolveAutowireLocator(implementationType, param, autowireLocator);
-            }
-            else if (autowire?.Env is not null)
-            {
-                var rawEnv = Environment.GetEnvironmentVariable(autowire.Env)
-                             ?? (param.HasDefaultValue ? param.DefaultValue?.ToString() : null)
-                             ?? throw new EnvVarNotFoundException(autowire.Env);
-                args[i] = Convert.ChangeType(rawEnv, param.ParameterType);
-            }
-            else if (autowire?.Param is not null)
-            {
-                var rawParam = GetParameter(autowire.Param);
-                args[i] = rawParam is not null ? Convert.ChangeType(rawParam, param.ParameterType) : null;
-            }
-            else if (Has(param.ParameterType))
-            {
-                args[i] = Get(param.ParameterType);
-            }
-            else if (param.HasDefaultValue)
-            {
-                args[i] = param.DefaultValue;
-            }
-            else
-            {
-                throw new AutowireException(
-                    implementationType,
-                    $"Cannot auto-wire service \"{implementationType.FullName}\": parameter \"{param.Name}\" of type \"{param.ParameterType.FullName}\" is not registered.");
-            }
-        }
-
-        return ctor.Invoke(args);
+        foreach (var attrConfig in _attributeAutoconfigurators)
+            attrConfig(def);
     }
 
-    private object ResolveTaggedIterator(Type implementationType, ParameterInfo param, TaggedIteratorAttribute attr)
+    private void ApplyClassAliases(ServiceDefinition def)
     {
-        var paramType = param.ParameterType;
-        var isDictionary = IsSupportedDictionaryType(paramType, out var dictElementType);
-        var elementType = isDictionary
-            ? dictElementType!
-            : GetEnumerableElementType(paramType)
-              ?? throw new AutowireException(
-                  implementationType,
-                  $"Cannot auto-wire [TaggedIterator] parameter \"{param.Name}\" on \"{implementationType.FullName}\": unsupported collection type \"{paramType.FullName}\".");
+        if (!def.IsAutoconfigured || !_attributeAliasesProcessed.Add(def.ImplementationType))
+            return;
 
-        var entries = FindTaggedServiceIds(attr.Tag)
-            .Where(item => !IsExcluded(item.Definition, attr.Exclude))
-            .Select(item => (
-                item.Definition,
-                item.Tag,
-                Priority: ResolveTagPriority(item.Definition, item.Tag, attr.DefaultPriorityMethod),
-                Key: ResolveTagIndex(item.Definition, item.Tag, attr.IndexAttribute, attr.DefaultIndexMethod)))
-            .OrderByDescending(x => x.Priority)
-            .ToList();
-
-        if (isDictionary)
+        foreach (var aliasAttr in def.ImplementationType.GetCustomAttributes<AsAliasAttribute>(inherit: false))
         {
-            var dictType = typeof(Dictionary<,>).MakeGenericType(typeof(string), elementType);
-            var dict = (System.Collections.IDictionary)Activator.CreateInstance(dictType, StringComparer.Ordinal)!;
-
-            foreach (var entry in entries)
+            if (aliasAttr.Id is not null && !_definitions.ContainsKey(aliasAttr.Id))
             {
-                // Higher priority was sorted first; skip lower-priority duplicates for the same key
-                if (dict.Contains(entry.Key))
-                    continue;
-
-                var instance = Get(entry.Definition.ServiceType);
-                if (!elementType.IsInstanceOfType(instance))
+                var targetType = def.ServiceType;
+                _definitions[aliasAttr.Id] = new ServiceDefinition(aliasAttr.Id, targetType, def.Lifetime)
                 {
-                    throw new AutowireException(
-                        implementationType,
-                        $"Tagged service \"{entry.Definition.ServiceType.FullName}\" for tag \"{attr.Tag}\" does not implement \"{elementType.FullName}\".");
-                }
-
-                dict[entry.Key] = instance;
+                    Factory = c => c.Get(targetType),
+                    IsAutoconfigured = false
+                };
             }
-
-            return dict;
         }
+    }
 
-        var array = Array.CreateInstance(elementType, entries.Count);
-        for (var i = 0; i < entries.Count; i++)
+    private void ApplyClassDecorators(ServiceDefinition def)
+    {
+        if (!def.IsAutoconfigured || !_attributeDecoratorsProcessed.Add(def.ImplementationType))
+            return;
+
+        foreach (var decoratorAttr in def.ImplementationType.GetCustomAttributes<AsDecoratorAttribute>(inherit: false))
         {
-            var instance = Get(entries[i].Definition.ServiceType);
-            if (!elementType.IsInstanceOfType(instance))
+            if (_definitions.TryGetValue(decoratorAttr.Decorates, out var innerDef))
             {
-                throw new AutowireException(
-                    implementationType,
-                    $"Tagged service \"{entries[i].Definition.ServiceType.FullName}\" for tag \"{attr.Tag}\" does not implement \"{elementType.FullName}\".");
+                var decoratorType = def.ImplementationType;
+                AddDecoratorEntry(decoratorAttr.Decorates, decoratorType, decoratorAttr.Priority, (inner, container, chain, activeSingleton) =>
+                    _autowireResolver.InstantiateDecorator(decoratorType, decoratorAttr.Decorates, inner, container, chain, activeSingleton));
+                innerDef.Instance = null;
             }
-
-            array.SetValue(instance, i);
         }
-
-        if (paramType.IsArray || paramType.IsInstanceOfType(array))
-            return array;
-
-        var listType = typeof(List<>).MakeGenericType(elementType);
-        var list = (System.Collections.IList)Activator.CreateInstance(listType)!;
-        foreach (var item in array)
-        {
-            list.Add(item);
-        }
-
-        return list;
     }
 
-    private object ResolveAutowireLocator(Type implementationType, ParameterInfo param, AutowireLocatorAttribute attr)
+    private void AddDecoratorEntry(
+        Type serviceType,
+        Type? decoratorType,
+        int priority,
+        Func<object, IOrchestraContainer, ImmutableStack<Type>, Type?, object> factory)
     {
-        var paramType = param.ParameterType;
-        if (!paramType.IsGenericType || paramType.GetGenericTypeDefinition() != typeof(IServiceLocator<>))
+        if (!_decorators.TryGetValue(serviceType, out var entries))
         {
-            throw new AutowireException(
-                implementationType,
-                $"Cannot auto-wire [AutowireLocator] parameter \"{param.Name}\" on \"{implementationType.FullName}\": expected IServiceLocator<T>, got \"{paramType.FullName}\".");
+            entries = [];
+            _decorators[serviceType] = entries;
         }
 
-        var elementType = paramType.GetGenericArguments()[0];
-        var serviceMap = new Dictionary<string, Type>(StringComparer.Ordinal);
+        entries.Add(new DecoratorEntry(decoratorType, priority, _decoratorSequence++, factory));
+    }
 
-        if (attr.Tag is not null)
+    private void TrackRootDisposable(object instance)
+    {
+        if (instance is IDisposable or IAsyncDisposable && !ReferenceEquals(instance, this))
         {
-            var entries = FindTaggedServiceIds(attr.Tag)
-                .Where(item => !IsExcluded(item.Definition, attr.Exclude))
-                .Select(item => (
-                    item.Definition,
-                    Priority: ResolveTagPriority(item.Definition, item.Tag, defaultPriorityMethod: null),
-                    Key: ResolveTagIndex(item.Definition, item.Tag, attr.IndexAttribute, attr.DefaultIndexMethod)))
-                .OrderByDescending(x => x.Priority);
-
-            foreach (var entry in entries)
+            lock (_rootLock)
             {
-                if (!elementType.IsAssignableFrom(entry.Definition.ImplementationType)
-                    && !elementType.IsAssignableFrom(entry.Definition.ServiceType))
-                {
-                    throw new AutowireException(
-                        implementationType,
-                        $"Tagged service \"{entry.Definition.ServiceType.FullName}\" for locator tag \"{attr.Tag}\" is not assignable to \"{elementType.FullName}\".");
-                }
-
-                serviceMap.TryAdd(entry.Key, entry.Definition.ServiceType);
+                if (_disposed == 0 && !_rootDisposables.Contains(instance))
+                    _rootDisposables.Add(instance);
             }
         }
-        else
+    }
+
+    private void ThrowIfCompiledOrDisposed()
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        if (_isCompiled)
+            throw new InvalidOperationException("Cannot modify the ContainerBuilder after it has been compiled.");
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+
+        List<object> toDispose;
+        lock (_rootLock)
         {
-            var targetType = attr.ServiceType ?? elementType;
-            foreach (var def in _definitions.Values)
+            toDispose = [.. _rootDisposables];
+            _rootDisposables.Clear();
+        }
+
+        for (var i = toDispose.Count - 1; i >= 0; i--)
+        {
+            switch (toDispose[i])
             {
-                if (IsExcluded(def, attr.Exclude))
-                    continue;
-
-                if (targetType.IsAssignableFrom(def.ImplementationType) || targetType.IsAssignableFrom(def.ServiceType))
-                {
-                    var key = ResolveStaticStringMember(def.ImplementationType, attr.DefaultIndexMethod)
-                              ?? def.ImplementationType.Name;
-                    serviceMap.TryAdd(key, def.ServiceType);
-                }
+                case IDisposable disposable:
+                    disposable.Dispose();
+                    break;
+                case IAsyncDisposable asyncDisposable:
+                    asyncDisposable.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                    break;
             }
         }
-
-        var locatorType = typeof(ServiceLocator<>).MakeGenericType(elementType);
-        return Activator.CreateInstance(locatorType, this, serviceMap)!;
     }
 
-    private static bool IsExcluded(ServiceDefinition def, string[] exclude)
+    public async ValueTask DisposeAsync()
     {
-        if (exclude.Length == 0)
-            return false;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
 
-        return exclude.Any(ex =>
-            string.Equals(ex, def.ImplementationType.FullName, StringComparison.Ordinal) ||
-            string.Equals(ex, def.ImplementationType.Name, StringComparison.Ordinal) ||
-            string.Equals(ex, def.ServiceType.FullName, StringComparison.Ordinal) ||
-            string.Equals(ex, def.ServiceType.Name, StringComparison.Ordinal));
-    }
-
-    private static int ResolveTagPriority(ServiceDefinition def, ServiceTag tag, string? defaultPriorityMethod)
-    {
-        if (tag.Attributes.TryGetValue(ServiceTagAttributes.Priority, out var rawPriority) && rawPriority is not null)
+        List<object> toDispose;
+        lock (_rootLock)
         {
-            return Convert.ToInt32(rawPriority);
+            toDispose = [.. _rootDisposables];
+            _rootDisposables.Clear();
         }
 
-        if (!string.IsNullOrWhiteSpace(defaultPriorityMethod))
+        for (var i = toDispose.Count - 1; i >= 0; i--)
         {
-            var method = def.ImplementationType.GetMethod(
-                defaultPriorityMethod,
-                BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
-            if (method is not null && method.GetParameters().Length == 0)
+            switch (toDispose[i])
             {
-                var result = method.Invoke(null, null);
-                if (result is not null)
-                    return Convert.ToInt32(result);
+                case IAsyncDisposable asyncDisposable:
+                    await asyncDisposable.DisposeAsync().ConfigureAwait(false);
+                    break;
+                case IDisposable disposable:
+                    disposable.Dispose();
+                    break;
             }
         }
-
-        return 0;
-    }
-
-    private static string ResolveTagIndex(
-        ServiceDefinition def,
-        ServiceTag tag,
-        string? indexAttribute,
-        string? defaultIndexMethod)
-    {
-        var attrName = indexAttribute ?? ServiceTagAttributes.Key;
-        if (tag.Attributes.TryGetValue(attrName, out var rawKey) && rawKey is not null)
-        {
-            return rawKey.ToString()!;
-        }
-
-        if (indexAttribute is null && tag.Attributes.TryGetValue(ServiceTagAttributes.Index, out var rawIndex) && rawIndex is not null)
-        {
-            return rawIndex.ToString()!;
-        }
-
-        var staticKey = ResolveStaticStringMember(def.ImplementationType, defaultIndexMethod);
-        return staticKey ?? def.ImplementationType.Name;
-    }
-
-    private static string? ResolveStaticStringMember(Type type, string? memberName)
-    {
-        if (string.IsNullOrWhiteSpace(memberName))
-            return null;
-
-        var method = type.GetMethod(memberName, BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
-        if (method is not null && method.GetParameters().Length == 0)
-        {
-            return method.Invoke(null, null)?.ToString();
-        }
-
-        var prop = type.GetProperty(memberName, BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
-        if (prop is not null)
-        {
-            return prop.GetValue(null)?.ToString();
-        }
-
-        return null;
-    }
-
-    private static bool IsSupportedDictionaryType(Type type, out Type? valueType)
-    {
-        valueType = null;
-        if (!type.IsGenericType)
-            return false;
-
-        var genericDef = type.GetGenericTypeDefinition();
-        var args = type.GetGenericArguments();
-        if (args[0] != typeof(string))
-            return false;
-
-        if (genericDef == typeof(IReadOnlyDictionary<,>)
-            || genericDef == typeof(IDictionary<,>)
-            || genericDef == typeof(Dictionary<,>))
-        {
-            valueType = args[1];
-            return true;
-        }
-
-        return false;
-    }
-
-    private static Type? GetEnumerableElementType(Type type)
-    {
-        if (type.IsArray)
-            return type.GetElementType();
-
-        if (!type.IsGenericType)
-            return null;
-
-        var genericDef = type.GetGenericTypeDefinition();
-        if (genericDef == typeof(IEnumerable<>)
-            || genericDef == typeof(IReadOnlyList<>)
-            || genericDef == typeof(IReadOnlyCollection<>)
-            || genericDef == typeof(IList<>)
-            || genericDef == typeof(ICollection<>)
-            || genericDef == typeof(List<>))
-        {
-            return type.GetGenericArguments()[0];
-        }
-
-        return null;
-    }
-
-    private static string ResolveEnvPlaceholders(string input)
-    {
-        if (input.StartsWith(ParameterPlaceholders.EnvPrefix, StringComparison.Ordinal)
-            && input.EndsWith(ParameterPlaceholders.EnvSuffix, StringComparison.Ordinal))
-        {
-            var envName = input[ParameterPlaceholders.EnvPrefix.Length..^ParameterPlaceholders.EnvSuffix.Length];
-            return Environment.GetEnvironmentVariable(envName)
-                   ?? throw new EnvVarNotFoundException(envName);
-        }
-        return input;
     }
 }

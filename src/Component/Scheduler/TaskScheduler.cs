@@ -4,14 +4,28 @@ namespace Orchestra.Component.Scheduler;
 
 public class TaskScheduler(IMessageBus bus)
 {
+    private readonly IMessageBus _bus = bus ?? throw new ArgumentNullException(nameof(bus));
+    private readonly Lock _lock = new();
     private readonly List<RecurringTask> _tasks = [];
 
-    public IReadOnlyList<RecurringTask> Tasks => _tasks;
+    public IReadOnlyList<RecurringTask> Tasks
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _tasks.ToArray();
+            }
+        }
+    }
 
     public void AddTask(RecurringTask task)
     {
         ArgumentNullException.ThrowIfNull(task);
-        _tasks.Add(task);
+        lock (_lock)
+        {
+            _tasks.Add(task);
+        }
     }
 
     public Task<int> RunDueTasksAsync(CancellationToken cancellationToken = default)
@@ -19,13 +33,18 @@ public class TaskScheduler(IMessageBus bus)
 
     public async Task<int> RunDueTasksAsync(DateTimeOffset now, CancellationToken cancellationToken = default)
     {
-        var dispatched = 0;
+        List<RecurringTask> due;
+        lock (_lock)
+        {
+            due = _tasks.Where(t => t.IsDue(now)).ToList();
+        }
 
-        foreach (var task in _tasks.Where(t => t.IsDue(now)))
+        var dispatched = 0;
+        foreach (var task in due)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var message = task.MessageFactory();
-            await bus.DispatchAsync((dynamic)message, cancellationToken);
+            await _bus.DispatchAsync(message, cancellationToken);
             task.MarkExecuted(now);
             dispatched++;
         }

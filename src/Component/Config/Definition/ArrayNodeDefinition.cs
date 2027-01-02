@@ -21,6 +21,8 @@ public class ArrayNodeDefinition : NodeDefinition
     public bool RemoveExtra { get; private set; } = true;
     public bool AddDefaults { get; private set; }
     public bool AtLeastOneElement { get; private set; }
+    public bool EnabledByDefault { get; private set; }
+    public bool HasEnableToggle { get; private set; }
 
     public NodeBuilder Children()
     {
@@ -31,6 +33,29 @@ public class ArrayNodeDefinition : NodeDefinition
     public ArrayNodeDefinition AddDefaultsIfNotSet()
     {
         AddDefaults = true;
+        return this;
+    }
+
+    public ArrayNodeDefinition CanBeEnabled()
+    {
+        HasEnableToggle = true;
+        EnabledByDefault = false;
+        TreatFalseLike(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase) { ["enabled"] = false });
+        TreatTrueLike(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase) { ["enabled"] = true });
+        TreatNullLike(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase) { ["enabled"] = true });
+        Children().BooleanNode("enabled").DefaultValue(false).End();
+        return this;
+    }
+
+    public ArrayNodeDefinition CanBeDisabled()
+    {
+        HasEnableToggle = true;
+        EnabledByDefault = true;
+        AddDefaults = true;
+        TreatFalseLike(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase) { ["enabled"] = false });
+        TreatTrueLike(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase) { ["enabled"] = true });
+        TreatNullLike(new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase) { ["enabled"] = true });
+        Children().BooleanNode("enabled").DefaultValue(true).End();
         return this;
     }
 
@@ -59,6 +84,17 @@ public class ArrayNodeDefinition : NodeDefinition
         _xmlFixups.Add((singular, plural ?? $"{singular}s"));
         return this;
     }
+
+    public NodeDefinition Prototype(string type) => type.ToLowerInvariant() switch
+    {
+        "scalar" => ScalarPrototype(),
+        "integer" or "int" => IntegerPrototype(),
+        "boolean" or "bool" => BooleanPrototype(),
+        "float" or "double" => FloatPrototype(),
+        "variable" => VariablePrototype(),
+        "array" => ArrayPrototype(),
+        _ => throw new InvalidConfigurationException(Name, $"Unsupported prototype type \"{type}\".")
+    };
 
     public ScalarNodeDefinition ScalarPrototype()
     {
@@ -231,6 +267,8 @@ public class ArrayNodeDefinition : NodeDefinition
                 : new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
         }
 
+        value = ApplySpecialValueReplacements(value);
+
         if (value is null)
         {
             if (NotEmpty || AtLeastOneElement)
@@ -331,7 +369,23 @@ public class ArrayNodeDefinition : NodeDefinition
     private Dictionary<string, object?> ConvertToKeyedMap(object value, string path)
     {
         if (value is IDictionary<string, object?> existingMap)
-            return new Dictionary<string, object?>(existingMap, StringComparer.OrdinalIgnoreCase);
+        {
+            var cloned = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (k, v) in existingMap)
+            {
+                if (RemoveKeyItem && v is IDictionary<string, object?> nestedDict && nestedDict.ContainsKey(KeyAttribute!))
+                {
+                    var nestedCopy = new Dictionary<string, object?>(nestedDict, StringComparer.OrdinalIgnoreCase);
+                    nestedCopy.Remove(KeyAttribute!);
+                    cloned[k] = nestedCopy;
+                }
+                else
+                {
+                    cloned[k] = v;
+                }
+            }
+            return cloned;
+        }
 
         if (value is not IList<object?> list)
             throw new InvalidConfigurationException(path, $"Expected list or map for keyed collection at \"{path}\".");

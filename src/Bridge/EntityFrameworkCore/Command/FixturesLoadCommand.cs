@@ -8,6 +8,11 @@ namespace Orchestra.Bridge.EntityFrameworkCore.Command;
 [AsCommand("ef:fixtures:load", "Loads data fixtures into your database (use --purge to clear tables first)")]
 public class FixturesLoadCommand(FixtureLoader loader) : Component.Console.Command
 {
+    public override void Configure()
+    {
+        AddOption("purge", "p", "Purge database tables before loading fixtures");
+    }
+
     public override async Task<int> ExecuteAsync(ConsoleInput input, ConsoleOutput output, CancellationToken cancellationToken = default)
     {
         var purge = input.HasOption("purge");

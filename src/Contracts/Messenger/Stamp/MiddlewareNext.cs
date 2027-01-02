@@ -1,6 +1,3 @@
 ﻿namespace Orchestra.Contracts.Messenger.Stamp;
 
-public class MiddlewareNext
-{
-    
-}
+public delegate Task<Envelope> MiddlewareNext(Envelope envelope, CancellationToken cancellationToken);

@@ -1,7 +1,7 @@
 ﻿using Orchestra.Component.HttpFoundation;
 using Orchestra.Component.Routing.Attribute;
-using Orchestra.Component.Routing.Exception;
 using Orchestra.Contracts.AssetMapper;
+using Orchestra.Contracts.Routing.Exception;
 using Orchestra.Contracts.Service;
 
 namespace Orchestra.Component.AssetMapper.Controller;
@@ -9,26 +9,48 @@ namespace Orchestra.Component.AssetMapper.Controller;
 [AsController]
 public class AssetController(IAssetMapper mapper)
 {
-    [Route("/assets/{*path}", methods: ["GET"])]
-    public async Task<Response> Serve(string path, CancellationToken cancellationToken)
+    [Route("/assets/{*path}", methods: ["GET", "HEAD"])]
+    public async Task<Response> Serve(string path, Request? request = null, CancellationToken cancellationToken = default)
     {
-        var file = mapper.ResolvePhysicalFile(path)
+        var asset = mapper.GetAssetFromPublicPath(path);
+        var file = asset?.SourcePath ?? mapper.ResolvePhysicalFile(path)
                    ?? throw new ResourceNotFoundException($"Asset \"{path}\" not found.");
 
-        var content = await File.ReadAllTextAsync(file, cancellationToken);
-        var contentType = Path.GetExtension(file).ToLowerInvariant() switch
+        var etag = asset is not null ? $"\"{asset.Digest}\"" : null;
+        if (etag is not null && request is not null)
         {
-            ".css" => "text/css; charset=utf-8",
-            ".js" => "application/javascript; charset=utf-8",
-            ".json" => "application/json; charset=utf-8",
-            ".svg" => "image/svg+xml",
-            _ => "text/plain; charset=utf-8"
-        };
+            var ifNoneMatch = request.Headers.Get<string>("If-None-Match");
+            if (!string.IsNullOrEmpty(ifNoneMatch) && string.Equals(ifNoneMatch.Trim(), etag, StringComparison.Ordinal))
+            {
+                return new Response(string.Empty, HttpStatusCodes.NotModified, new Dictionary<string, object?>
+                {
+                    ["ETag"] = etag,
+                    ["Cache-Control"] = AssetMapperConstants.ImmutableCacheControl
+                });
+            }
+        }
 
-        return new Response(content, 200, new Dictionary<string, object?>
+        var contentType = MimeTypeResolver.GetMimeType(file);
+        var headers = new Dictionary<string, object?>
         {
             ["Content-Type"] = contentType,
-            ["Cache-Control"] = "public, max-age=31536000, immutable"
-        });
+            ["Cache-Control"] = AssetMapperConstants.ImmutableCacheControl,
+            ["X-Content-Type-Options"] = "nosniff"
+        };
+
+        if (etag is not null)
+            headers["ETag"] = etag;
+
+        if (MimeTypeResolver.IsTextAsset(file))
+        {
+            var content = asset?.Content ?? await File.ReadAllTextAsync(file, cancellationToken);
+            return new Response(content, HttpStatusCodes.Ok, headers);
+        }
+
+        var bytes = await File.ReadAllBytesAsync(file, cancellationToken);
+        return new StreamedResponse(
+            async (stream, ct) => await stream.WriteAsync(bytes, ct),
+            HttpStatusCodes.Ok,
+            headers);
     }
 }

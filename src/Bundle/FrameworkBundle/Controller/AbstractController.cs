@@ -2,12 +2,13 @@
 using Orchestra.Component.HttpFoundation;
 using Orchestra.Component.HttpFoundation.Session;
 using Orchestra.Component.HttpKernel;
-using Orchestra.Component.Routing.Exception;
 using Orchestra.Component.Routing.Loader;
 using Orchestra.Component.Security.Authentication;
 using Orchestra.Component.Security.Core;
 using Orchestra.Contracts.HttpKernel;
+using Orchestra.Contracts.Routing.Exception;
 using Orchestra.Contracts.Security;
+using Orchestra.Contracts.Security.Exception;
 
 namespace Orchestra.Bundle.FrameworkBundle.Controller;
 

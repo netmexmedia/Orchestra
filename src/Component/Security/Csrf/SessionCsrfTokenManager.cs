@@ -1,8 +1,7 @@
 ﻿using System.Security.Cryptography;
 using System.Text;
+using Orchestra.Component.HttpFoundation;
 using Orchestra.Component.HttpFoundation.Session;
-using Orchestra.Component.HttpKernel;
-using Orchestra.Component.Security.Exception;
 using Orchestra.Contracts.Security;
 
 namespace Orchestra.Component.Security.Csrf;
@@ -14,6 +13,8 @@ public sealed class SessionCsrfTokenManager(RequestStack? requestStack = null, I
 
     public CsrfToken GetToken(string tokenId)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tokenId);
+
         var session = ResolveSession();
         var key = GetSessionKey(tokenId);
 
@@ -26,6 +27,8 @@ public sealed class SessionCsrfTokenManager(RequestStack? requestStack = null, I
 
     public CsrfToken RefreshToken(string tokenId)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tokenId);
+
         var session = ResolveSession();
         var value = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
             .TrimEnd('=')
@@ -55,6 +58,7 @@ public sealed class SessionCsrfTokenManager(RequestStack? requestStack = null, I
 
     public void RemoveToken(string tokenId)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tokenId);
         ResolveSession().Remove(GetSessionKey(tokenId));
     }
 

@@ -1,5 +1,6 @@
 ﻿using Orchestra.Component.AssetMapper.Controller;
 using Orchestra.Component.Broadcast;
+using Orchestra.Component.Broadcast.Hub;
 using Orchestra.Component.Config.Definition;
 using Orchestra.Component.Console;
 using Orchestra.Component.DependencyInjection;

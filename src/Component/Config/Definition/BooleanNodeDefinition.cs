@@ -17,7 +17,8 @@ public class BooleanNodeDefinition(string name, NodeDefinition? parent = null) :
             value = Default;
         }
 
-        value = ResolveScalarEnv(value);
+        value = ApplySpecialValueReplacements(value);
+        value = ResolveScalarEnvString(value);
 
         if (value is null)
         {
@@ -30,7 +31,11 @@ public class BooleanNodeDefinition(string name, NodeDefinition? parent = null) :
         bool parsed = value switch
         {
             bool b => b,
+            int i when i is 0 or 1 => i == 1,
+            long l when l is 0 or 1 => l == 1,
             string s when bool.TryParse(s, out var parsedBool) => parsedBool,
+            string s when s.Trim().ToLowerInvariant() is "1" or "yes" or "on" => true,
+            string s when s.Trim().ToLowerInvariant() is "0" or "no" or "off" => false,
             _ => throw new InvalidConfigurationException(path, $"Expected bool, got \"{value}\" ({value.GetType().Name}).")
         };
 

@@ -1,10 +1,20 @@
-﻿namespace Orchestra.Component.HttpKernel.Exception;
+﻿using System.Globalization;
+using Orchestra.Component.HttpFoundation;
 
-public class TooManyRequestsHttpException(int retryAfterSeconds, string message = "Too Many Requests.")
+namespace Orchestra.Component.HttpKernel.Exception;
+
+public class TooManyRequestsHttpException(
+    int retryAfterSeconds,
+    string message = "Too Many Requests.",
+    System.Exception? inner = null)
     : HttpException(
-        429,
+        HttpStatusCodes.TooManyRequests,
         message,
-        headers: new Dictionary<string, string> { [HttpKernelHeaders.RetryAfter] = retryAfterSeconds.ToString() })
+        inner,
+        headers: new Dictionary<string, string>
+        {
+            [HttpKernelHeaders.RetryAfter] = retryAfterSeconds.ToString(CultureInfo.InvariantCulture)
+        })
 {
     public int RetryAfterSeconds { get; } = retryAfterSeconds;
 }

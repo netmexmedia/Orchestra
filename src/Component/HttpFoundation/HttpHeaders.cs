@@ -30,4 +30,5 @@ public static class HttpHeaders
     public const string AccessControlMaxAge = "Access-Control-Max-Age";
     public const string AccessControlRequestMethod = "Access-Control-Request-Method";
     public const string AccessControlRequestHeaders = "Access-Control-Request-Headers";
+    public const string WwwAuthenticate = "WWW-Authenticate";
 }

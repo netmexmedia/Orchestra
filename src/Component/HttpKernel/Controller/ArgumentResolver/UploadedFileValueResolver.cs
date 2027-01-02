@@ -17,8 +17,10 @@ public class UploadedFileValueResolver : IArgumentValueResolver
 
         if (file is null)
         {
-            var nullability = new NullabilityInfoContext().Create(parameter);
-            if (nullability.WriteState == NullabilityState.Nullable || parameter.HasDefaultValue)
+            if (parameter.HasDefaultValue)
+                return parameter.DefaultValue;
+
+            if (ParameterNullabilityHelper.AllowsNull(parameter))
                 return null;
 
             throw new BadRequestHttpException($"Missing required uploaded file \"{parameter.Name}\".");

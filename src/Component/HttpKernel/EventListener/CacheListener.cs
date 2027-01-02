@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using System.Globalization;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using Orchestra.Component.EventDispatcher;
@@ -33,19 +34,40 @@ public class CacheListener : IEventSubscriber
         if (cacheAttr is null) return;
 
         var visibility = cacheAttr.IsPublic ? "public" : "private";
-        @event.Response.Headers.Set(HttpHeaders.CacheControl, $"{visibility}, max-age={cacheAttr.MaxAge}");
+        var maxAge = cacheAttr.MaxAge.ToString(CultureInfo.InvariantCulture);
+        @event.Response.Headers.Set(HttpHeaders.CacheControl, $"{visibility}, max-age={maxAge}");
 
-        if (!cacheAttr.ETag) return;
+        if (!cacheAttr.ETag || @event.Response is StreamedResponse)
+            return;
 
         var hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(@event.Response.Content));
         var etag = $"\"{Convert.ToHexStringLower(hashBytes)[..16]}\"";
         @event.Response.Headers.Set(HttpKernelHeaders.ETag, etag);
 
         var ifNoneMatch = @event.Request.Headers.Get<string>(HttpKernelHeaders.IfNoneMatch);
-        if (string.Equals(ifNoneMatch, etag, StringComparison.Ordinal))
+        if (MatchesIfNoneMatch(ifNoneMatch, etag))
         {
-            @event.Response.StatusCode = 304;
+            @event.Response.StatusCode = HttpStatusCodes.NotModified;
             @event.Response.Content = string.Empty;
         }
     }
+
+    private static bool MatchesIfNoneMatch(string? ifNoneMatchHeader, string currentEtag)
+    {
+        if (string.IsNullOrWhiteSpace(ifNoneMatchHeader))
+            return false;
+
+        var normalizedCurrent = NormalizeWeak(currentEtag);
+
+        foreach (var candidate in ifNoneMatchHeader.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (candidate == "*" || string.Equals(NormalizeWeak(candidate), normalizedCurrent, StringComparison.Ordinal))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static string NormalizeWeak(string etag)
+        => etag.StartsWith("W/", StringComparison.OrdinalIgnoreCase) ? etag[2..].Trim() : etag.Trim();
 }

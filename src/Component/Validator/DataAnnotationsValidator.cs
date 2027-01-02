@@ -1,11 +1,16 @@
-﻿using System.ComponentModel.DataAnnotations;
+﻿using System.Collections.Concurrent;
+using System.ComponentModel.DataAnnotations;
 using System.Reflection;
+using Orchestra.Component.Validator.Context;
 using Orchestra.Contracts.Validator;
+using Orchestra.Contracts.Validator.Exception;
 
 namespace Orchestra.Component.Validator;
 
 public class DataAnnotationsValidator : IValidator
 {
+    private static readonly ConcurrentDictionary<(Type Type, string Property), PropertyInfo?> PropertyCache = new();
+
     public IReadOnlyList<ConstraintViolation> Validate(object target)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -25,12 +30,13 @@ public class DataAnnotationsValidator : IValidator
             foreach (var member in members)
             {
                 var propInfo = !string.IsNullOrEmpty(member)
-                    ? targetType.GetProperty(member, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
+                    ? PropertyCache.GetOrAdd((targetType, member), static key =>
+                        key.Type.GetProperty(key.Property, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
                     : null;
 
                 var invalidValue = propInfo?.GetValue(target);
                 violations.Add(new ConstraintViolation(
-                    ToCamelCase(member),
+                    PropertyPath.ToCamelCase(member),
                     result.ErrorMessage ?? ValidatorConstants.DefaultErrorMessage,
                     invalidValue));
             }
@@ -45,9 +51,4 @@ public class DataAnnotationsValidator : IValidator
         if (violations.Count > 0)
             throw new ValidationFailedException(violations);
     }
-
-    private static string ToCamelCase(string name)
-        => string.IsNullOrEmpty(name) || char.IsLower(name[0])
-            ? name
-            : char.ToLowerInvariant(name[0]) + name[1..];
 }

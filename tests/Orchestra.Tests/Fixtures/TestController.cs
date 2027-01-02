@@ -2,7 +2,7 @@
 using Orchestra.Component.HttpKernel.Attribute;
 using Orchestra.Component.Routing.Attribute;
 using Orchestra.Contracts.Security;
-using Orchestra.Contracts.Serializer;
+using Orchestra.Contracts.Serializer.Attribute;
 using Orchestra.Contracts.Service;
 
 namespace Orchestra.Tests.Fixtures;
@@ -28,11 +28,11 @@ public class TestController
     public object AdminOnly([CurrentUser] TestUser user) => new { user = user.UserIdentifier };
     
     [Route("/account/public", methods: ["GET"])]
-    [SerializerGroups("user:public")]
+    [Groups("user:public")]
     public AccountModel PublicAccount() => new("dev@orchestra.dev", "VIP customer", "bcrypt$123");
 
     [Route("/account/admin", methods: ["GET"])]
-    [SerializerGroups("user:public", "user:admin")]
+    [Groups("user:public", "user:admin")]
     public AccountModel AdminAccount() => new("dev@orchestra.dev", "VIP customer", "bcrypt$123");
     
     [Route("/upload", methods: ["POST"])]

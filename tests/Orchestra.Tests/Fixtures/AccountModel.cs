@@ -1,4 +1,4 @@
-﻿using Orchestra.Contracts.Serializer;
+﻿using Orchestra.Contracts.Serializer.Attribute;
 
 namespace Orchestra.Tests.Fixtures;
 

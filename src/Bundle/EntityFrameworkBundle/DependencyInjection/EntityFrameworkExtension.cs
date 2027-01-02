@@ -36,6 +36,7 @@ public sealed class EntityFrameworkExtension : BundleExtension
 
         RegisterEntityManager(container, connectionString);
         RegisterTools(container);
+        container.ScanAssembly(typeof(OrchestraEntityManager).Assembly);
         RegisterBundleCommands(typeof(EntityFrameworkBundle).Assembly, container);
         RegisterBundleCommands(typeof(OrchestraEntityManager).Assembly, container);
     }

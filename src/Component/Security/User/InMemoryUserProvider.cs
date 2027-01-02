@@ -1,5 +1,6 @@
 ﻿using System.Collections.Concurrent;
 using Orchestra.Contracts.Security;
+using Orchestra.Contracts.Security.Exception;
 
 namespace Orchestra.Component.Security.User;
 
@@ -30,8 +31,13 @@ public sealed class InMemoryUserProvider : IUserProvider, IPasswordUpgrader
 
     public Task<IUser> RefreshUserAsync(IUser user, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(user);
+
         if (!_users.TryGetValue(user.UserIdentifier, out var refreshed))
-            throw new AuthenticationException($"User \"{user.UserIdentifier}\" could not be refreshed.");
+            throw new UserNotFoundException($"User \"{user.UserIdentifier}\" could not be refreshed.")
+            {
+                UserIdentifier = user.UserIdentifier
+            };
 
         return Task.FromResult(refreshed);
     }

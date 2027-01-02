@@ -1,5 +1,4 @@
-﻿using System.Globalization;
-using System.Reflection;
+﻿using System.Reflection;
 using Orchestra.Component.HttpFoundation;
 using Orchestra.Component.HttpKernel.Attribute;
 using Orchestra.Component.HttpKernel.Exception;
@@ -18,11 +17,10 @@ public class QueryParameterValueResolver : IArgumentValueResolver
 
         if (!request.Query.Has(key))
         {
-            var nullability = new NullabilityInfoContext().Create(parameter);
             if (parameter.HasDefaultValue)
                 return parameter.DefaultValue;
 
-            if (nullability.WriteState == NullabilityState.Nullable || Nullable.GetUnderlyingType(parameter.ParameterType) is not null)
+            if (ParameterNullabilityHelper.AllowsNull(parameter))
                 return null;
 
             throw new BadRequestHttpException($"Missing required query parameter \"{key}\".");
@@ -30,21 +28,19 @@ public class QueryParameterValueResolver : IArgumentValueResolver
 
         var raw = request.Query.Get(key);
         if (raw is null)
-            return null;
+        {
+            if (parameter.HasDefaultValue)
+                return parameter.DefaultValue;
 
-        var targetType = Nullable.GetUnderlyingType(parameter.ParameterType) ?? parameter.ParameterType;
-        if (targetType.IsInstanceOfType(raw))
-            return raw;
+            if (ParameterNullabilityHelper.AllowsNull(parameter))
+                return null;
+
+            throw new BadRequestHttpException($"Missing required query parameter \"{key}\".");
+        }
 
         try
         {
-            if (targetType == typeof(Guid) && Guid.TryParse(raw.ToString(), out var guid))
-                return guid;
-
-            if (targetType.IsEnum && Enum.TryParse(targetType, raw.ToString(), ignoreCase: true, out var enumVal))
-                return enumVal;
-
-            return Convert.ChangeType(raw, targetType, CultureInfo.InvariantCulture);
+            return ParameterValueConverter.ConvertValue(raw, parameter.ParameterType);
         }
         catch (System.Exception ex)
         {
